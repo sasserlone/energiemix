@@ -137,3 +137,69 @@ tbody tr:last-child > * { border-bottom: 0; }
 @media (max-width: 46rem) {
     .mix { grid-template-columns: minmax(0, 1fr); }
 }
+
+.site-bar, .site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+}
+
+.site-bar { justify-content: space-between; }
+.site-nav a { color: var(--green); font-weight: 650; }
+.site-nav [aria-current="page"] { text-decoration-thickness: 2px; }
+.site-nav button { min-height: 2rem; font-size: 0.875rem; }
+
+.account-panel {
+    margin-bottom: 1.25rem;
+    padding: clamp(1rem, 3vw, 2rem);
+}
+
+.account-panel h2 { margin-bottom: 1rem; }
+
+.account-form {
+    display: grid;
+    align-items: end;
+    gap: 0.9rem;
+    max-width: 24rem;
+}
+
+.account-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    max-width: none;
+}
+
+.account-form label {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    font-weight: 650;
+}
+
+.account-form input, .account-form select { width: 100%; }
+.account-form button { justify-self: start; }
+
+.account-form select {
+    min-height: 2.65rem;
+    padding-inline: 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    color: inherit;
+    background: #fff;
+    font: inherit;
+}
+
+.account-message {
+    margin-bottom: 1rem;
+    padding: 0.7rem 0.9rem;
+    border-left: 0.25rem solid var(--green);
+    background: #eaf3ed;
+}
+
+.account-error { border-color: #9c3d35; background: #fff0ed; }
+.account-item { padding-block: 0.75rem; border-top: 1px solid var(--line); }
+.account-item summary { cursor: pointer; overflow-wrap: anywhere; }
+.account-item summary span, .account-meta { color: var(--muted); font-size: 0.875rem; }
+.account-item summary span { margin-left: 0.35rem; }
+.account-item form { margin-top: 0.85rem; }
+.account-meta { margin-top: 0.75rem; }

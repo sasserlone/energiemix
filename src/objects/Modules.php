@@ -5,19 +5,26 @@ declare(strict_types=1);
 final class Modules
 {
     private const STANDARD = 'tagesmix';
-    private const TITEL = [
-        'tagesmix' => 'Strommix Deutschland',
+    private const DEFINITION = [
+        'tagesmix' => ['titel' => 'Strommix Deutschland'],
+        'anmeldung' => ['titel' => 'Anmelden'],
+        'userverwaltung' => ['titel' => 'Nutzerverwaltung', 'admin' => true],
     ];
 
     public static function auswahl(mixed $angefordert): string
     {
-        return is_string($angefordert) && isset(self::TITEL[$angefordert])
+        return is_string($angefordert) && isset(self::DEFINITION[$angefordert])
             ? $angefordert
             : self::STANDARD;
     }
 
     public static function titel(string $key): string
     {
-        return self::TITEL[$key];
+        return self::DEFINITION[$key]['titel'];
+    }
+
+    public static function requiresAdmin(string $key): bool
+    {
+        return self::DEFINITION[$key]['admin'] ?? false;
     }
 }

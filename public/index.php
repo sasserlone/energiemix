@@ -16,8 +16,21 @@ $moduleContent = ob_get_clean();
 </head>
 <body>
     <header class="site-header">
-        <div class="shell">
+        <div class="shell site-bar">
             <a class="brand" href="/">Energiemix</a>
+            <nav class="site-nav" aria-label="Hauptnavigation">
+                <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
+                    <a href="/?modul=userverwaltung" <?= $modulKey === 'userverwaltung' ? 'aria-current="page"' : '' ?>>Nutzerverwaltung</a>
+                <?php endif; ?>
+                <?php if (Auth::userId() !== null): ?>
+                    <form method="post" action="/?modul=anmeldung">
+                        <input type="hidden" name="csrf_token" value="<?= View::e(Auth::csrfToken()) ?>">
+                        <button type="submit" name="action" value="logout">Abmelden</button>
+                    </form>
+                <?php else: ?>
+                    <a href="/?modul=anmeldung" <?= $modulKey === 'anmeldung' ? 'aria-current="page"' : '' ?>>Anmelden</a>
+                <?php endif; ?>
+            </nav>
         </div>
     </header>
 
