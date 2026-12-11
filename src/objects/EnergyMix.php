@@ -23,9 +23,20 @@ final class EnergyMix
         'others' => ['Sonstige', '#b4a694'],
     ];
 
-    public static function fetchPublicPower(string $date): array
+    public static function parseDay(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
     {
-        $query = http_build_query(['country' => 'de', 'start' => $date, 'end' => $date]);
+        if (!is_string($value) || !preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $value)
+            || str_starts_with($value, '0000-')) {
+            return null;
+        }
+
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $value, $timezone);
+        return $day && $day->format('Y-m-d') === $value ? $day : null;
+    }
+
+    public static function fetchPublicPower(string $start, ?string $end = null): array
+    {
+        $query = http_build_query(['country' => 'de', 'start' => $start, 'end' => $end ?? $start]);
         $request = curl_init('https://api.energy-charts.info/v2/public_power?' . $query);
         curl_setopt_array($request, [
             CURLOPT_RETURNTRANSFER => true,
@@ -48,7 +59,7 @@ final class EnergyMix
         return $power;
     }
 
-    public static function calculateDailyMix(array $power, DateTimeImmutable $day, DateTimeImmutable $now): array
+    public static function intervalMinutes(array $power): int
     {
         $minutes = $power['interval_minutes'] ?? null;
         if (($power['unit'] ?? null) !== 'MW' || !is_int($minutes) || $minutes <= 0
@@ -56,6 +67,26 @@ final class EnergyMix
             throw new UnexpectedValueException('Energy-Charts: Unerwartetes Datenformat.');
         }
 
+        return $minutes;
+    }
+
+    public static function intervalStart(mixed $record): DateTimeImmutable
+    {
+        if (!is_array($record) || !is_string($record['timestamp'] ?? null) || !is_array($record['values'] ?? null)) {
+            throw new UnexpectedValueException('Energy-Charts: Ungültiges Messintervall.');
+        }
+
+        return new DateTimeImmutable($record['timestamp']);
+    }
+
+    public static function isComplete(array $mix): bool
+    {
+        return $mix['shares'] !== [] && $mix['intervals'] === $mix['dayIntervals'];
+    }
+
+    public static function calculateDailyMix(array $power, DateTimeImmutable $day, DateTimeImmutable $now): array
+    {
+        $minutes = self::intervalMinutes($power);
         $interval = $minutes * 60;
         $start = $day->getTimestamp();
         $end = $day->modify('+1 day')->getTimestamp();
@@ -64,13 +95,10 @@ final class EnergyMix
         $observed = [];
 
         foreach ($power['data'] as $record) {
-            if (!is_string($record['timestamp'] ?? null) || !is_array($record['values'] ?? null)) {
-                throw new UnexpectedValueException('Energy-Charts: Ungültiges Messintervall.');
-            }
-
-            $timestamp = (new DateTimeImmutable($record['timestamp']))->getTimestamp();
+            $timestamp = self::intervalStart($record)->getTimestamp();
             $intervalEnd = $timestamp + $interval;
-            if ($timestamp < $start || $intervalEnd > $cutoff || isset($observed[$timestamp])) {
+            if ($timestamp < $start || $intervalEnd > $cutoff || ($timestamp - $start) % $interval !== 0
+                || isset($observed[$timestamp])) {
                 continue;
             }
 

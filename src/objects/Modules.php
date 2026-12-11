@@ -8,6 +8,7 @@ final class Modules
     private const DEFINITION = [
         'tagesmix' => ['titel' => 'Strommix Deutschland'],
         'anmeldung' => ['titel' => 'Anmelden'],
+        'import' => ['titel' => 'Import', 'admin' => true],
         'userverwaltung' => ['titel' => 'Nutzerverwaltung', 'admin' => true],
     ];
 

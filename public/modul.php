@@ -13,6 +13,7 @@ require_once $projectRoot . '/src/objects/UserAction.php';
 $modulKey = Modules::auswahl($_GET['modul'] ?? null);
 $currentUser = null;
 $users = null;
+$pdo = null;
 $accountError = false;
 $requiresAdmin = Modules::requiresAdmin($modulKey);
 $isAccountModule = $modulKey === 'anmeldung' || $requiresAdmin;
@@ -35,7 +36,8 @@ if ($isAccountModule || isset($_COOKIE[Auth::COOKIE])) {
         && ($_POST['action'] ?? null) === 'login' && Auth::validateCsrf($_POST['csrf_token'] ?? null);
     if ($userId !== null || $isLogin) {
         try {
-            $users = new UserRepository(Database::connect(require $projectRoot . '/config/database.php'));
+            $pdo = Database::connect(require $projectRoot . '/config/database.php');
+            $users = new UserRepository($pdo);
             if ($userId !== null) {
                 $user = $users->findById($userId);
                 if (Auth::matches($user)) {
@@ -54,9 +56,9 @@ if ($isAccountModule || isset($_COOKIE[Auth::COOKIE])) {
 if ($requiresAdmin && ($currentUser['role'] ?? null) !== 'admin') {
     http_response_code($accountError ? 503 : 403);
     if ($accountError) {
-        echo '<p class="notice" role="alert">Die Nutzerverwaltung ist vorübergehend nicht verfügbar.</p>';
+        echo '<p class="notice" role="alert">Dieses Modul ist vorübergehend nicht verfügbar.</p>';
     } else {
-        echo '<p class="notice" role="alert">Die Nutzerverwaltung ist Administratoren vorbehalten. <a href="/?modul=anmeldung">Anmelden</a></p>';
+        echo '<p class="notice" role="alert">Dieses Modul ist Administratoren vorbehalten. <a href="/?modul=anmeldung">Anmelden</a></p>';
     }
     return;
 }

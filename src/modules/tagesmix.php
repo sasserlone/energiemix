@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../objects/EnergyMix.php';
+require_once __DIR__ . '/../objects/HistoricalData.php';
 
 $displayAmount = static fn (float $value): string => $value < 0.05 ? '< 0,1' : View::decimal($value);
 
@@ -10,23 +10,45 @@ $berlin = new DateTimeZone('Europe/Berlin');
 $now = new DateTimeImmutable('now', $berlin);
 $today = $now->setTime(0, 0);
 $requested = $_GET['date'] ?? $today->format('Y-m-d');
-$day = is_string($requested) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $requested)
-    ? DateTimeImmutable::createFromFormat('!Y-m-d', $requested, $berlin)
-    : false;
+$day = EnergyMix::parseDay($requested, $berlin);
 $mix = null;
 $error = null;
 
-if (!$day || $day->format('Y-m-d') !== $requested || $day > $today || $day->format('Y') === '0000') {
+if ($day === null || $day > $today) {
     http_response_code(400);
     $error = 'Bitte wähle ein gültiges Datum bis einschließlich heute.';
     $day = $today;
 } else {
-    try {
-        $mix = EnergyMix::calculateDailyMix(EnergyMix::fetchPublicPower($requested), $day, $now);
-    } catch (Exception $exception) {
-        error_log($exception->getMessage());
-        http_response_code(502);
-        $error = 'Die Daten von Energy-Charts sind gerade nicht verfügbar. Bitte versuche es später erneut.';
+    $history = null;
+    if ($day < $today) {
+        try {
+            $history = new HistoricalData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+            $stored = $history->find($requested);
+            if ($stored !== null) {
+                $mix = EnergyMix::calculateDailyMix($stored, $day, $now);
+            }
+        } catch (Exception $exception) {
+            $history = null;
+            error_log('Energiemix: Historische Stromdaten konnten nicht gelesen werden (' . get_class($exception) . ').');
+        }
+    }
+
+    if ($mix === null) {
+        try {
+            $power = EnergyMix::fetchPublicPower($requested);
+            $mix = EnergyMix::calculateDailyMix($power, $day, $now);
+        } catch (Exception $exception) {
+            error_log($exception->getMessage());
+            http_response_code(502);
+            $error = 'Die Daten von Energy-Charts sind gerade nicht verfügbar. Bitte versuche es später erneut.';
+        }
+        if ($history !== null && $mix !== null && EnergyMix::isComplete($mix)) {
+            try {
+                $history->insert($requested, $power);
+            } catch (Exception $exception) {
+                error_log('Energiemix: Historische Stromdaten konnten nicht gespeichert werden (' . get_class($exception) . ').');
+            }
+        }
     }
 }
 

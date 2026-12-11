@@ -23,9 +23,10 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
    ```sh
    sudo mariadb energiemix < database/users.sql
+   sudo mariadb energiemix < database/historical_data.sql
    ```
 
-   Alternativ kann ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users` sowie SELECT, INSERT, UPDATE und DELETE auf `login_attempts`.
+   Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts` sowie SELECT und INSERT auf `historical_data`.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -39,8 +40,15 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | --- | --- | --- |
 | Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliches Tortendiagramm mit Datumsauswahl, Energiemengen, Anteilen und Datenstand in der Zeitzone Europe/Berlin. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
+| Import | `/?modul=import` | Administratoren können bis zu 31 aufeinanderfolgende Kalendertage vor heute aus Energy-Charts übernehmen. Das Modul zeigt gespeicherte Tage und Tage ohne vollständige Daten an. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
 
-Ein Benutzerkonto erhält Zugriff auf die öffentlichen Module und kann sich anmelden. Die Rolle Administrator schaltet die Nutzerverwaltung frei. Administratoren können ihre eigene Rolle nicht ändern. Ein neues Passwort beendet die bestehenden Sitzungen des betroffenen Kontos.
+Ein Benutzerkonto erhält Zugriff auf die öffentlichen Module und kann sich anmelden. Die Rolle Administrator schaltet den Import und die Nutzerverwaltung frei. Administratoren können ihre eigene Rolle nicht ändern. Ein neues Passwort beendet die bestehenden Sitzungen des betroffenen Kontos.
 
 Die Anwendung erwartet mindestens 12 Zeichen und höchstens 72 UTF-8-Bytes pro Passwort. Sie speichert Passwort-Hashes und verwendet für schreibende Formulare CSRF-Tokens.
+
+## Historische Daten
+
+`historical_data` speichert je Berliner Kalendertag die Messintervalle, Intervalllänge und Einheit aus `/v2/public_power` für Deutschland. Der Import überspringt vorhandene Tage und fragt den Bereich vom ersten bis zum letzten fehlenden Tag in einem API-Aufruf ab. Nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle werden gespeichert. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet.
+
+Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei der API angefragt und bei vollständigen Daten gespeichert. Der laufende Tag kommt live von der API. Ist MariaDB vorübergehend nicht verfügbar, kann der Tagesmix vergangene Tage weiterhin direkt abrufen.

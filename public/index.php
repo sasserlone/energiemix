@@ -20,6 +20,7 @@ $moduleContent = ob_get_clean();
             <a class="brand" href="/">Energiemix</a>
             <nav class="site-nav" aria-label="Hauptnavigation">
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
+                    <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>
                     <a href="/?modul=userverwaltung" <?= $modulKey === 'userverwaltung' ? 'aria-current="page"' : '' ?>>Nutzerverwaltung</a>
                 <?php endif; ?>
                 <?php if (Auth::userId() !== null): ?>

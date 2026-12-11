@@ -20,3 +20,11 @@
 - Die vorhandene `public/.env` wurde in den Projektstamm verschoben, auf `0640` für `admin:www-data` gesetzt und über `.gitignore` von Git ausgeschlossen. `config/database.php` verwendet die vorhandenen `DB_*`-Werte. Die Datenbank `energiemix` enthält die Tabellen `users` und `login_attempts`. Da `energiemix@%` das Passwort aus der Datei nicht akzeptierte und nur USAGE hatte, wurde `energiemix@localhost` mit dem Passwort aus der Datei und den benötigten Tabellenrechten eingerichtet.
 - Die Ersteinrichtung erfolgt mit `php scripts/users.php create-admin BENUTZERNAME E-MAIL` im Terminal. Auf dem Server wurde kein Anwendungskonto angelegt. Installation, Konfiguration und Modulzugänge stehen in `README.md`.
 - PHP-Syntax, DB-Zugriff unter `www-data`, Schreibsperre, Passwortvalidierung und Sitzungswechsel, Drosselung mit temporärer Tabelle und die HTTP-Statuscodes der öffentlichen und geschützten Routen geprüft. Die `.env` ist über HTTP nicht abrufbar. Die Nutzertabelle blieb leer. Keine UI-Tests durchgeführt.
+
+### Historische Daten und Import
+
+- Das Administratormodul `import` übernimmt bis zu 31 aufeinanderfolgende Kalendertage vor heute aus Energy-Charts. Der Import überspringt gespeicherte Tage, ruft den fehlenden Bereich gebündelt ab und meldet Tage mit unvollständigen oder fehlenden Daten.
+- `database/historical_data.sql` legt `historical_data` an. Die Tabelle enthält je Berliner Kalendertag einen JSON-Datensatz mit Messintervallen, Intervalllänge und Einheit. Der Primärschlüssel verhindert Duplikate und bestehende Datensätze bleiben beim erneuten Import erhalten.
+- Der Tagesmix liest vergangene Tage zuerst aus MariaDB und speichert vollständige Live-Daten bei einem fehlenden historischen Eintrag. Der laufende Tag kommt von der API. Der öffentliche Tagesmix fällt bei DB-Fehlern auf die API zurück.
+- Das Schema wurde auf dem Server eingespielt. `energiemix@localhost` hat SELECT und INSERT auf `historical_data`. Ein Live-Import speicherte den 10.11.2026 bis 10.12.2026, der anschließende Tagesaufruf ergänzte den 09.11.2026.
+- PHP-Syntax, Datumsgrenzen, Sommer- und Winterzeit mit 92 und 100 Intervallen, fehlende und unvollständige API-Daten, Wiederholungsimporte ohne API-Aufruf, der Cache-Aufbau durch den Tagesmix, Rückfall bei DB-Ausfall, Import-POST mit CSRF-Prüfung und HTTP-Zugriffsschutz geprüft. Keine UI-Tests oder Testkonten.
