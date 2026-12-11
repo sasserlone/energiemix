@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+final class EnergyMix
+{
+    private const GENERATION_SOURCES = [
+        'wind_onshore' => ['Wind an Land', '#176e60'],
+        'wind_offshore' => ['Wind auf See', '#338cab'],
+        'solar' => ['Solarenergie', '#ecc04f'],
+        'biomass' => ['Biomasse', '#859549'],
+        'hydro_run_of_river' => ['Laufwasser', '#4ab3a4'],
+        'hydro_water_reservoir' => ['Speicherwasser', '#358da3'],
+        'hydro_pumped_storage' => ['Pumpspeicher', '#647fbb'],
+        'geothermal' => ['Geothermie', '#b57a71'],
+        'fossil_brown_coal_lignite' => ['Braunkohle', '#905b46'],
+        'fossil_hard_coal' => ['Steinkohle', '#494c5b'],
+        'fossil_gas' => ['Erdgas', '#e88a54'],
+        'fossil_oil' => ['Mineralöl', '#ae809e'],
+        'fossil_coal_derived_gas' => ['Kohlegas', '#775979'],
+        'nuclear' => ['Kernenergie', '#b3ad63'],
+        'waste' => ['Abfall', '#8e8f85'],
+        'others' => ['Sonstige', '#b4a694'],
+    ];
+
+    public static function fetchPublicPower(string $date): array
+    {
+        $query = http_build_query(['country' => 'de', 'start' => $date, 'end' => $date]);
+        $request = curl_init('https://api.energy-charts.info/v2/public_power?' . $query);
+        curl_setopt_array($request, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FAILONERROR => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+
+        $response = curl_exec($request);
+        if ($response === false) {
+            throw new RuntimeException('Energy-Charts: ' . curl_error($request));
+        }
+
+        $power = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
+        if (!is_array($power)) {
+            throw new UnexpectedValueException('Energy-Charts: Unerwartete API-Antwort.');
+        }
+
+        return $power;
+    }
+
+    public static function calculateDailyMix(array $power, DateTimeImmutable $day, DateTimeImmutable $now): array
+    {
+        $minutes = $power['interval_minutes'] ?? null;
+        if (($power['unit'] ?? null) !== 'MW' || !is_int($minutes) || $minutes <= 0
+            || !is_array($power['data'] ?? null)) {
+            throw new UnexpectedValueException('Energy-Charts: Unerwartetes Datenformat.');
+        }
+
+        $interval = $minutes * 60;
+        $start = $day->getTimestamp();
+        $end = $day->modify('+1 day')->getTimestamp();
+        $cutoff = min($end, $now->getTimestamp());
+        $totals = array_fill_keys(array_keys(self::GENERATION_SOURCES), 0.0);
+        $observed = [];
+
+        foreach ($power['data'] as $record) {
+            if (!is_string($record['timestamp'] ?? null) || !is_array($record['values'] ?? null)) {
+                throw new UnexpectedValueException('Energy-Charts: Ungültiges Messintervall.');
+            }
+
+            $timestamp = (new DateTimeImmutable($record['timestamp']))->getTimestamp();
+            $intervalEnd = $timestamp + $interval;
+            if ($timestamp < $start || $intervalEnd > $cutoff || isset($observed[$timestamp])) {
+                continue;
+            }
+
+            foreach (array_intersect_key($record['values'], $totals) as $source => $mw) {
+                if (is_int($mw) || is_float($mw)) {
+                    $totals[$source] += $mw * $minutes / 60 / 1000;
+                    $observed[$timestamp] = $intervalEnd;
+                }
+            }
+        }
+
+        $totals = array_filter($totals, static fn (float $gwh): bool => $gwh > 0);
+        arsort($totals, SORT_NUMERIC);
+        $total = array_sum($totals);
+        $shares = [];
+        foreach ($totals as $source => $gwh) {
+            [$label, $color] = self::GENERATION_SOURCES[$source];
+            $shares[] = ['label' => $label, 'color' => $color, 'gwh' => $gwh, 'percent' => $gwh / $total * 100];
+        }
+
+        return [
+            'shares' => $shares,
+            'total' => $total,
+            'intervals' => count($observed),
+            'dayIntervals' => intdiv($end - $start, $interval),
+            'until' => $observed === [] ? null : $day->setTimestamp(max($observed)),
+        ];
+    }
+}
