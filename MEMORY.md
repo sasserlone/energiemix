@@ -28,3 +28,9 @@
 - Der Tagesmix liest vergangene Tage zuerst aus MariaDB und speichert vollständige Live-Daten bei einem fehlenden historischen Eintrag. Der laufende Tag kommt von der API. Der öffentliche Tagesmix fällt bei DB-Fehlern auf die API zurück.
 - Das Schema wurde auf dem Server eingespielt. `energiemix@localhost` hat SELECT und INSERT auf `historical_data`. Ein Live-Import speicherte den 10.11.2026 bis 10.12.2026, der anschließende Tagesaufruf ergänzte den 09.11.2026.
 - PHP-Syntax, Datumsgrenzen, Sommer- und Winterzeit mit 92 und 100 Intervallen, fehlende und unvollständige API-Daten, Wiederholungsimporte ohne API-Aufruf, der Cache-Aufbau durch den Tagesmix, Rückfall bei DB-Ausfall, Import-POST mit CSRF-Prüfung und HTTP-Zugriffsschutz geprüft. Keine UI-Tests oder Testkonten.
+
+### Monatsmix
+
+- Das öffentliche Modul `monatsmix` ist in der Hauptnavigation verlinkt. Es öffnet den laufenden Berliner Kalendermonat und bietet eine Monatsauswahl. Jede Tagesmenge in GWh erscheint als gestapelter Balken, dessen Segmente die Farben und Erzeugungsmengen der Energieträger aus dem Tagesmix verwenden.
+- `HistoricalData::findRange()` liest den Monat mit einer Bereichsabfrage aus `historical_data`. Die Ansicht verwendet die vorhandene Tagesberechnung, markiert fehlende Tage und verlinkt gespeicherte Tage mit dem Tagesmix. Die Monatsansicht benötigt keinen Live-Abruf von Energy-Charts.
+- PHP-Syntax, HTTP-Statuscodes für gültige, fehlende und ungültige Monate sowie ein simulierter DB-Fehler geprüft. Die Ausgabe für einen vollständigen Monat lief ohne cURL. Monatsgrenzen, 31 Tagesplätze, fehlende Tage und die GWh-Segmenthöhe am Tag der Zeitumstellung wurden anhand gespeicherter Werte geprüft. Keine UI-Tests durchgeführt und keine Testkonten angelegt.

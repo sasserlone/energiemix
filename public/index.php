@@ -19,6 +19,8 @@ $moduleContent = ob_get_clean();
         <div class="shell site-bar">
             <a class="brand" href="/">Energiemix</a>
             <nav class="site-nav" aria-label="Hauptnavigation">
+                <a href="/" <?= $modulKey === 'tagesmix' ? 'aria-current="page"' : '' ?>>Tagesmix</a>
+                <a href="/?modul=monatsmix" <?= $modulKey === 'monatsmix' ? 'aria-current="page"' : '' ?>>Monatsmix</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>
                     <a href="/?modul=userverwaltung" <?= $modulKey === 'userverwaltung' ? 'aria-current="page"' : '' ?>>Nutzerverwaltung</a>

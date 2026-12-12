@@ -1,6 +1,6 @@
 # Energiemix
 
-Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands pro Kalendertag. Die Seite rechnet die Leistungswerte der Energy-Charts-API in GWh um und stellt Mengen und Anteile je Energieträger dar.
+Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands im Tages- und Monatsmix. Die Anwendung rechnet die Leistungswerte von Energy-Charts in GWh um und stellt Mengen und Anteile je Energieträger dar.
 
 ## Technik
 
@@ -39,6 +39,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
 | Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliches Tortendiagramm mit Datumsauswahl, Energiemengen, Anteilen und Datenstand in der Zeitzone Europe/Berlin. |
+| Monatsmix | `/?modul=monatsmix` | Öffentliches gestapeltes Balkendiagramm mit Monatsauswahl. Jeder gespeicherte Tag ist ein Balken in GWh. Die farbigen Abschnitte zeigen die Strommengen je Energieträger in denselben Farben wie im Tagesmix. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können bis zu 31 aufeinanderfolgende Kalendertage vor heute aus Energy-Charts übernehmen. Das Modul zeigt gespeicherte Tage und Tage ohne vollständige Daten an. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
@@ -52,3 +53,5 @@ Die Anwendung erwartet mindestens 12 Zeichen und höchstens 72 UTF-8-Bytes pro P
 `historical_data` speichert je Berliner Kalendertag die Messintervalle, Intervalllänge und Einheit aus `/v2/public_power` für Deutschland. Der Import überspringt vorhandene Tage und fragt den Bereich vom ersten bis zum letzten fehlenden Tag in einem API-Aufruf ab. Nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle werden gespeichert. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet.
 
 Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei der API angefragt und bei vollständigen Daten gespeichert. Der laufende Tag kommt live von der API. Ist MariaDB vorübergehend nicht verfügbar, kann der Tagesmix vergangene Tage weiterhin direkt abrufen.
+
+Der Monatsmix liest den gewählten Kalendermonat ausschließlich aus `historical_data`. Beim Öffnen erscheint der laufende Monat. Tage ohne gespeicherte Werte sind markiert. Jeder vorhandene Balken verlinkt auf den Tagesmix für dieses Datum. Weitere Monate lassen sich mit dem Importmodul ergänzen.

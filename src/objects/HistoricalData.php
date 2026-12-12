@@ -18,10 +18,24 @@ final class HistoricalData
         $query->execute([$date]);
         $payload = $query->fetchColumn();
 
-        if ($payload === false) {
-            return null;
-        }
+        return $payload === false ? null : self::decodePayload($payload);
+    }
 
+    /** @return Generator<string, array> */
+    public function findRange(string $start, string $endExclusive): Generator
+    {
+        $query = $this->pdo->prepare(
+            'SELECT data_date, payload FROM historical_data WHERE data_date >= ? AND data_date < ? ORDER BY data_date'
+        );
+        $query->execute([$start, $endExclusive]);
+
+        while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
+            yield $row['data_date'] => self::decodePayload($row['payload']);
+        }
+    }
+
+    private static function decodePayload(string $payload): array
+    {
         $power = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
         if (!is_array($power)) {
             throw new UnexpectedValueException('Ungültige historische Stromdaten.');
