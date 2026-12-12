@@ -204,7 +204,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .account-item form { margin-top: 0.85rem; }
 .account-meta { margin-top: 0.75rem; }
 
-.month-views {
+.period-views {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -214,7 +214,7 @@ tbody tr:last-child > * { border-bottom: 0; }
     background: var(--paper);
 }
 
-.month-views a {
+.period-views a {
     padding: 0.4rem 0.65rem;
     border-radius: 0.35rem;
     color: var(--green);
@@ -223,31 +223,34 @@ tbody tr:last-child > * { border-bottom: 0; }
     text-decoration: none;
 }
 
-.month-views a:hover { background: #e8eee8; }
-.month-views a[aria-current="true"] { color: #fff; background: var(--green); }
+.period-views a:hover { background: #e8eee8; }
+.period-views a[aria-current="true"] { color: #fff; background: var(--green); }
 
-.month-figure { padding: clamp(0.85rem, 3vw, 2rem); }
+.period-figure { padding: clamp(0.85rem, 3vw, 2rem); }
 
-.month-unit {
+.period-unit {
     color: var(--muted);
     font-size: 0.875rem;
     font-weight: 650;
 }
 
-.month-scroll {
+.period-scroll {
     overflow-x: auto;
     padding-block: 0.85rem 0.5rem;
 }
 
-.month-plot {
+.period-plot {
     --plot-height: clamp(14rem, 34vw, 23rem);
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: 0.65rem;
-    min-width: calc(3.2rem + var(--days) * 1.65rem);
+    min-width: calc(3.2rem + var(--columns) * var(--column-width, 1.65rem));
 }
 
-.month-axis {
+.period-plot-year { --column-width: 2.15rem; }
+.period-plot-year .period-axis { min-width: 3.3rem; }
+
+.period-axis {
     position: relative;
     min-width: 2.7rem;
     height: var(--plot-height);
@@ -256,23 +259,23 @@ tbody tr:last-child > * { border-bottom: 0; }
     font-variant-numeric: tabular-nums;
 }
 
-.month-axis span {
+.period-axis span {
     position: absolute;
     bottom: var(--offset);
     inset-inline-end: 0;
     transform: translateY(50%);
 }
 
-.month-bars {
+.period-bars {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.month-bars::before {
+.period-bars::before {
     position: absolute;
     inset: 0 0 auto;
     height: var(--plot-height);
@@ -282,7 +285,7 @@ tbody tr:last-child > * { border-bottom: 0; }
     content: "";
 }
 
-.month-day {
+.period-column {
     position: relative;
     display: grid;
     gap: 0.3rem;
@@ -295,23 +298,23 @@ tbody tr:last-child > * { border-bottom: 0; }
     text-decoration: none;
 }
 
-a.month-day:hover { background: #f0f5f2; }
-a.month-day:focus-visible { outline-offset: -2px; }
-a.month-day time { font-weight: 650; }
-.month-missing { color: var(--muted); }
+a.period-column:hover { background: #f0f5f2; }
+a.period-column:focus-visible { outline-offset: -2px; }
+a.period-column time { font-weight: 650; }
+.period-missing { color: var(--muted); }
 
-.month-bar {
+.period-bar {
     display: flex;
     flex-direction: column-reverse;
     height: var(--plot-height);
 }
 
-.month-segment {
+.period-segment {
     flex: 0 0 var(--size);
     background: var(--tone);
 }
 
-.month-marker {
+.period-marker {
     align-self: center;
     width: 65%;
     height: 2px;
@@ -319,7 +322,7 @@ a.month-day time { font-weight: 650; }
     background: #9caaa2;
 }
 
-.month-caption {
+.period-caption {
     display: grid;
     gap: 0.55rem;
     margin-top: 0.9rem;
@@ -327,7 +330,7 @@ a.month-day time { font-weight: 650; }
     border-top: 1px solid var(--line);
 }
 
-.month-legend {
+.period-legend {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 1rem;
@@ -337,7 +340,7 @@ a.month-day time { font-weight: 650; }
     list-style: none;
 }
 
-.month-hidden {
+.period-hidden {
     position: absolute;
     width: 1px;
     height: 1px;

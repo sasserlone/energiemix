@@ -1,6 +1,6 @@
 # Energiemix
 
-Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands im Tages- und Monatsmix. Die Anwendung rechnet die Leistungswerte von Energy-Charts in GWh um und stellt Mengen und Anteile je Energieträger dar.
+Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands im Tages-, Monats- und Jahresmix. Die Anwendung rechnet die Leistungswerte von Energy-Charts in GWh um und stellt Mengen und Anteile je Energieträger dar.
 
 ## Technik
 
@@ -40,6 +40,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | --- | --- | --- |
 | Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliches Tortendiagramm mit Datumsauswahl, Energiemengen, Anteilen und Datenstand in der Zeitzone Europe/Berlin. |
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Umschaltung zwischen gestapelten Tagesbalken und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. Beide Ansichten verwenden die Farben des Tagesmixes. |
+| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken und einer Jahrestorte. Die Balken zeigen GWh pro Monat und verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können bis zu 31 aufeinanderfolgende Kalendertage vor heute aus Energy-Charts übernehmen. Das Modul zeigt gespeicherte Tage und Tage ohne vollständige Daten an. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
@@ -55,3 +56,5 @@ Die Anwendung erwartet mindestens 12 Zeichen und höchstens 72 UTF-8-Bytes pro P
 Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei der API angefragt und bei vollständigen Daten gespeichert. Der laufende Tag kommt live von der API. Ist MariaDB vorübergehend nicht verfügbar, kann der Tagesmix vergangene Tage weiterhin direkt abrufen.
 
 Der Monatsmix liest den gewählten Kalendermonat ausschließlich aus `historical_data`. Beim Öffnen erscheint der laufende Monat als Balkendiagramm. Tage ohne gespeicherte Werte sind dort markiert. Jeder vorhandene Balken verlinkt auf den Tagesmix für dieses Datum. Die Tortenansicht summiert die GWh der gespeicherten Tage je Energieträger und berechnet die Anteile aus diesen Summen. Bei einem Monatswechsel bleibt die gewählte Ansicht erhalten. Weitere Monate lassen sich mit dem Importmodul ergänzen.
+
+Der Jahresmix verwendet dieselbe Datenbank und beginnt mit dem laufenden Berliner Kalenderjahr. Beim Jahreswechsel bleibt die gewählte Diagrammansicht erhalten. Die Jahrestorte fasst die gespeicherten Tage zusammen. Die Monatsbalken unterscheiden vollständige Monate, unvollständige Monate und Monate ohne Daten. Bei unvollständigen Monaten entspricht der Balken der Summe der erfassten Tage.

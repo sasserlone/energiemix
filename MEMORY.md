@@ -40,3 +40,9 @@
 - Im Monatsmix lässt sich zwischen Balkendiagramm und Tortendiagramm umschalten. Balken sind die Standardansicht. Die Ansichten sind über `view=bars` und `view=pie` verlinkt. Die Umschaltung erhält den Monat, die Datumsauswahl erhält die gewählte Ansicht.
 - Die Monatstorte summiert die GWh je Energieträger aus den gespeicherten Tagen und berechnet daraus die Anteile. Bei unvollständigen Monaten bezieht sich die Summe auf die erfassten Tage. Tagesmix und Monatsmix verwenden für Torte und Wertetabelle das gemeinsame Template `src/modules/mix-pie.php`.
 - PHP-Syntax und HTTP-Routen geprüft. Die serverseitige Ausgabe wurde auf Ansichtswechsel, Monatswerte und gewichtete Anteile, leere und unvollständige Monate sowie unveränderte Tageswerte geprüft. Die Monatstorte lief ohne cURL. Keine UI-Tests oder Testkonten.
+
+### Jahresmix
+
+- Das öffentliche Modul `jahresmix` bietet eine Jahresauswahl und verwendet mit dem Monatsmix die gemeinsame Vorlage `src/modules/period-mix.php`. Die Standardansicht zeigt die in MariaDB gespeicherte Erzeugung als gestapelte Monatsbalken. Die Balken verlinken auf den jeweiligen Monatsmix. Unvollständige Monate sind mit einem Stern markiert, fehlende Monate mit einem grauen Strich.
+- Die Jahrestorte summiert die GWh pro Energieträger aus den gespeicherten Tagen des gewählten Jahres und berechnet die Anteile aus den Jahressummen. Beide Ansichten lesen ausschließlich aus `historical_data`.
+- PHP-Syntax und HTTP-Statuscodes geprüft. Für 2025 wurden zwölf Monatsbalken, die Monatssumme für Oktober, die Jahressumme und der gewichtete Solaranteil gegen MariaDB geprüft. Weitere Prüfungen umfassten ein leeres Schaltjahr, einen unvollständigen Monat, einen simulierten DB-Ausfall, beide Jahresansichten ohne cURL und den Vergleich der Monatsdiagramme mit der bisherigen Ausgabe. Keine UI-Tests oder Testkonten.
