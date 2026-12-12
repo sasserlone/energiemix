@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Move stored Energy-Charts days into interval rows and update them from the API."""
+
+import argparse
+from collections import defaultdict
+from contextlib import nullcontext
+from datetime import UTC, date, datetime, time as clock_time, timedelta
+from email.utils import parsedate_to_datetime
+import json
+import logging
+import math
+import os
+from pathlib import Path
+import re
+from tempfile import NamedTemporaryFile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from zoneinfo import ZoneInfo
+
+import pymysql
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BERLIN = ZoneInfo("Europe/Berlin")
+ONE_DAY = timedelta(days=1)
+FIRST_FULL_DAY = date(2015, 1, 2)
+API = "https://api.energy-charts.info/v2/public_power"
+GENERATORS = frozenset(json.loads((ROOT / "config/energy-sources.json").read_text()))
+STATE_DIR = Path("/var/lib/energiemix")
+
+
+def connect(*, local_infile=False):
+    settings = {}
+    path = ROOT / ".env"
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            match = re.fullmatch(r"\s*(DB_[A-Z_]+)\s*=\s*(.*)", line)
+            if match:
+                key, value = match.groups()
+                value = value.strip()
+                if len(value) >= 2 and value[0] in "'\"" and value[0] == value[-1]:
+                    value = value[1:-1]
+                settings[key] = value
+
+    def setting(key, default=None):
+        return os.environ.get(key, settings.get(key, default))
+
+    host = setting("DB_HOST", "localhost")
+    required = [setting(key) for key in ("DB_NAME", "DB_USER", "DB_PASSWORD")]
+    if not required[0] or not required[1] or required[2] is None:
+        raise ValueError("DB_NAME, DB_USER und DB_PASSWORD müssen konfiguriert sein.")
+    return pymysql.connect(
+        host=host, port=int(setting("DB_PORT", "3306")),
+        unix_socket=setting("DB_SOCKET", "/run/mysqld/mysqld.sock") if host == "localhost" else None,
+        database=required[0], user=required[1], password=required[2],
+        charset="utf8mb4", autocommit=True, connect_timeout=5, local_infile=local_infile,
+    )
+
+
+def interval_minutes(payload):
+    minutes = payload.get("interval_minutes")
+    if payload.get("unit") != "MW" or type(minutes) is not int or not 1 <= minutes <= 1440:
+        raise ValueError("Unerwartete Einheit oder Intervalllänge von Energy-Charts.")
+    return minutes
+
+
+def utc_timestamp(record):
+    stamp = datetime.fromisoformat(record["timestamp"])
+    if stamp.tzinfo is None or stamp.microsecond:
+        raise ValueError("Energy-Charts lieferte einen ungültigen Zeitstempel.")
+    return stamp.astimezone(UTC)
+
+
+def normalize_day(day, minutes, records):
+    start = datetime.combine(day, clock_time.min, BERLIN).astimezone(UTC)
+    end = datetime.combine(day + ONE_DAY, clock_time.min, BERLIN).astimezone(UTC)
+    duration = timedelta(minutes=minutes)
+    rows_by_time = {}
+    observed = set()
+    totals = defaultdict(float)
+    for record in records:
+        stamp = utc_timestamp(record)
+        if stamp < start or stamp + duration > end or (stamp - start) % duration or stamp in observed:
+            continue
+        values = record["values"]
+        for source, power in values.items():
+            if re.fullmatch(r"[a-z0-9_]{1,80}", source) is None:
+                raise ValueError(f"{day}: Ungültiger Energieträger.")
+            if power is not None and (type(power) not in (int, float) or not math.isfinite(power)):
+                raise ValueError(f"{day}: Ungültiger Messwert.")
+            if source in GENERATORS and power is not None:
+                totals[source] += power * minutes / 60 / 1000
+                observed.add(stamp)
+
+        rows_by_time.setdefault(stamp, {}).update(values)
+
+    if len(observed) != (end - start) // duration or not any(value > 0 for value in totals.values()):
+        return None
+
+    rows = [
+        (stamp.replace(tzinfo=None), source, power)
+        for stamp, readings in sorted(rows_by_time.items())
+        for source, power in sorted(readings.items())
+    ]
+    return day, minutes, dict(totals), rows
+
+
+def store_days(connection, days, *, bulk=False):
+    with (NamedTemporaryFile(mode="w", encoding="ascii") if bulk else nullcontext()) as batch:
+        if batch is not None:
+            for _, _, _, rows in days:
+                for stamp, source, power in rows:
+                    value = r"\N" if power is None else str(power)
+                    batch.write(f"{stamp}\t{source}\t{value}\n")
+            batch.flush()
+
+        connection.begin()
+        try:
+            with connection.cursor() as cursor:
+                if batch is not None:
+                    cursor.execute(
+                        "LOAD DATA LOCAL INFILE %s INTO TABLE energy_source_date (date_time, energy_typ, power)",
+                        (batch.name,),
+                    )
+                    if cursor.warning_count or cursor.rowcount != sum(len(day[3]) for day in days):
+                        raise RuntimeError("Die Anzahl der importierten Messwerte stimmt nicht.")
+                for day, minutes, totals, rows in days:
+                    if batch is None:
+                        cursor.executemany(
+                            "INSERT INTO energy_source_date (date_time, energy_typ, power) VALUES (%s, %s, %s)", rows
+                        )
+                    cursor.execute(
+                        "INSERT INTO energy_source_day (data_date, interval_minutes, totals) VALUES (%s, %s, %s)",
+                        (day, minutes, json.dumps(totals, separators=(",", ":"), allow_nan=False)),
+                    )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+
+
+def migrate(connection):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT @@local_infile")
+        bulk = bool(cursor.fetchone()[0])
+        cursor.execute(
+            "SELECT h.data_date FROM historical_data h LEFT JOIN energy_source_day d "
+            "ON d.data_date = h.data_date WHERE d.data_date IS NULL ORDER BY h.data_date"
+        )
+        pending = [row[0] for row in cursor]
+    logging.info("Migration: %d Tage offen.", len(pending))
+
+    total_rows = 0
+    for offset in range(0, len(pending), 64):
+        batch = pending[offset:offset + 64]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT data_date, payload FROM historical_data WHERE data_date IN ("
+                + ", ".join(["%s"] * len(batch)) + ") ORDER BY data_date", batch,
+            )
+            days = []
+            for day, encoded in cursor:
+                payload = json.loads(encoded)
+                parsed = normalize_day(day, interval_minutes(payload), payload["data"])
+                if parsed is None:
+                    raise ValueError(f"Historische Werte für {day} sind unvollständig.")
+                days.append(parsed)
+        store_days(connection, days, bulk=bulk)
+        total_rows += sum(len(day[3]) for day in days)
+        if offset % 128 == 0 or offset + len(days) == len(pending):
+            logging.info("Migration: %d/%d Tage, %d Messwerte.", offset + len(days), len(pending), total_rows)
+
+
+def retry_seconds(value):
+    if not value:
+        return 60
+    try:
+        seconds = int(value)
+    except ValueError:
+        try:
+            seconds = math.ceil((parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds())
+        except (ValueError, TypeError, OverflowError):
+            seconds = 60
+    return max(60, seconds)
+
+
+def fetch_block(start, end):
+    url = f"{API}?{urlencode({'country': 'de', 'start': start.isoformat(), 'end': end.isoformat()})}"
+    while True:
+        try:
+            with urlopen(url, timeout=60) as response:
+                return json.load(response)
+        except HTTPError as error:
+            if error.code == 404:
+                error.close()
+                return None
+            if error.code != 429:
+                raise
+            delay = retry_seconds(error.headers.get("Retry-After"))
+            error.close()
+            logging.warning("HTTP 429 für %s bis %s. Neuer Versuch in %d Sekunden.", start, end, delay)
+            time.sleep(delay)
+
+
+def sync(connection, end=None):
+    if end is None:
+        end = datetime.now(BERLIN).date() - ONE_DAY
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT MAX(data_date) FROM energy_source_day")
+        latest = cursor.fetchone()[0]
+        start = FIRST_FULL_DAY if latest is None else max(FIRST_FULL_DAY, min(latest + ONE_DAY, end - 6 * ONE_DAY))
+        cursor.execute("SELECT data_date FROM energy_source_day WHERE data_date BETWEEN %s AND %s", (start, end))
+        existing = {row[0] for row in cursor}
+
+    missing = [start + timedelta(days=n) for n in range((end - start).days + 1)
+               if start + timedelta(days=n) not in existing]
+    if not missing:
+        logging.info("Import: Alle geprüften Tage bis %s sind bereits gespeichert.", end)
+        return
+
+    logging.info("Import gestartet. %d fehlende Tage von %s bis %s.", len(missing), missing[0], missing[-1])
+    next_request = 0.0
+    saved = 0
+    while missing:
+        start = missing[0]
+        limit = start.replace(year=start.year + 2, day=28 if (start.month, start.day) == (2, 29) else start.day)
+        batch = [day for day in missing if day < limit]
+        missing = missing[len(batch):]
+        if next_request > time.monotonic():
+            time.sleep(max(0, next_request - time.monotonic()))
+        payload = fetch_block(start, batch[-1])
+        next_request = time.monotonic() + 60
+        if payload is None or payload.get("data") == []:
+            logging.warning("Keine Werte für %s bis %s verfügbar.", start, batch[-1])
+            continue
+
+        minutes = interval_minutes(payload)
+        pending = set(batch)
+        records_by_day = defaultdict(list)
+        for record in payload["data"]:
+            day = utc_timestamp(record).astimezone(BERLIN).date()
+            if day in pending:
+                records_by_day[day].append(record)
+        del payload
+
+        for day in batch:
+            parsed = normalize_day(day, minutes, records_by_day.pop(day, []))
+            if parsed is None:
+                logging.warning("%s: Unvollständige Messwerte, bleibt für einen späteren Import offen.", day)
+                continue
+            store_days(connection, [parsed])
+            saved += 1
+        logging.info("Block %s bis %s verarbeitet. Insgesamt %d Tage gespeichert.", start, batch[-1], saved)
+
+    logging.info("Import beendet. %d Tage neu gespeichert.", saved)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("migrate", "sync"))
+    command = parser.parse_args().command
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        with connect(local_infile=command == "migrate") as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT GET_LOCK(CONCAT(DATABASE(), ':energy-import'), 0)")
+                if cursor.fetchone()[0] != 1:
+                    logging.warning("Ein Import oder eine Migration ist bereits aktiv.")
+                    return 1
+            if command == "sync":
+                (STATE_DIR / "import.request").unlink(missing_ok=True)
+                sync(connection)
+            else:
+                migrate(connection)
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
+        logging.error("%s fehlgeschlagen: %s", command, error)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

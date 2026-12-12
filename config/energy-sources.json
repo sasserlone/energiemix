@@ -1,0 +1,66 @@
+{
+    "wind_onshore": [
+        "Wind an Land",
+        "#176e60"
+    ],
+    "wind_offshore": [
+        "Wind auf See",
+        "#338cab"
+    ],
+    "solar": [
+        "Solarenergie",
+        "#ecc04f"
+    ],
+    "biomass": [
+        "Biomasse",
+        "#859549"
+    ],
+    "hydro_run_of_river": [
+        "Laufwasser",
+        "#4ab3a4"
+    ],
+    "hydro_water_reservoir": [
+        "Speicherwasser",
+        "#358da3"
+    ],
+    "hydro_pumped_storage": [
+        "Pumpspeicher",
+        "#647fbb"
+    ],
+    "geothermal": [
+        "Geothermie",
+        "#b57a71"
+    ],
+    "fossil_brown_coal_lignite": [
+        "Braunkohle",
+        "#905b46"
+    ],
+    "fossil_hard_coal": [
+        "Steinkohle",
+        "#494c5b"
+    ],
+    "fossil_gas": [
+        "Erdgas",
+        "#e88a54"
+    ],
+    "fossil_oil": [
+        "Mineralöl",
+        "#ae809e"
+    ],
+    "fossil_coal_derived_gas": [
+        "Kohlegas",
+        "#775979"
+    ],
+    "nuclear": [
+        "Kernenergie",
+        "#b3ad63"
+    ],
+    "waste": [
+        "Abfall",
+        "#8e8f85"
+    ],
+    "others": [
+        "Sonstige",
+        "#b4a694"
+    ]
+}

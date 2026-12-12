@@ -1,0 +1,8 @@
+[Unit]
+Description=Start Energiemix import on a request from the admin module
+
+[Path]
+PathExists=/var/lib/energiemix/import.request
+
+[Install]
+WantedBy=multi-user.target

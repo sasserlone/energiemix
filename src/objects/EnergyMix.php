@@ -2,34 +2,18 @@
 
 declare(strict_types=1);
 
-final class EnergyChartsRateLimit extends RuntimeException
-{
-    public function __construct(public readonly int $retryAfter)
-    {
-        parent::__construct('Energy-Charts: HTTP 429', 429);
-    }
-}
-
 final class EnergyMix
 {
-    private const GENERATION_SOURCES = [
-        'wind_onshore' => ['Wind an Land', '#176e60'],
-        'wind_offshore' => ['Wind auf See', '#338cab'],
-        'solar' => ['Solarenergie', '#ecc04f'],
-        'biomass' => ['Biomasse', '#859549'],
-        'hydro_run_of_river' => ['Laufwasser', '#4ab3a4'],
-        'hydro_water_reservoir' => ['Speicherwasser', '#358da3'],
-        'hydro_pumped_storage' => ['Pumpspeicher', '#647fbb'],
-        'geothermal' => ['Geothermie', '#b57a71'],
-        'fossil_brown_coal_lignite' => ['Braunkohle', '#905b46'],
-        'fossil_hard_coal' => ['Steinkohle', '#494c5b'],
-        'fossil_gas' => ['Erdgas', '#e88a54'],
-        'fossil_oil' => ['Mineralöl', '#ae809e'],
-        'fossil_coal_derived_gas' => ['Kohlegas', '#775979'],
-        'nuclear' => ['Kernenergie', '#b3ad63'],
-        'waste' => ['Abfall', '#8e8f85'],
-        'others' => ['Sonstige', '#b4a694'],
-    ];
+    private static function sources(): array
+    {
+        static $sources;
+
+        return $sources ??= json_decode(
+            file_get_contents(dirname(__DIR__, 2) . '/config/energy-sources.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+    }
 
     public static function parseDay(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
     {
@@ -42,26 +26,21 @@ final class EnergyMix
         return $day && $day->format('Y-m-d') === $value ? $day : null;
     }
 
-    public static function fetchPublicPower(string $start, ?string $end = null): array
+    public static function fetchPublicPower(string $date): array
     {
-        $query = http_build_query(['country' => 'de', 'start' => $start, 'end' => $end ?? $start]);
+        $query = http_build_query(['country' => 'de', 'start' => $date, 'end' => $date]);
         $request = curl_init('https://api.energy-charts.info/v2/public_power?' . $query);
         curl_setopt_array($request, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FAILONERROR => true,
             CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => $end === null ? 8 : 45,
+            CURLOPT_TIMEOUT => 8,
             CURLOPT_HTTPHEADER => ['Accept: application/json'],
         ]);
 
         $response = curl_exec($request);
         if ($response === false) {
-            $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
-            if ($status === 429) {
-                throw new EnergyChartsRateLimit(max(60, (int) curl_getinfo($request, CURLINFO_RETRY_AFTER)));
-            }
-
-            throw new RuntimeException('Energy-Charts: ' . curl_error($request), $status);
+            throw new RuntimeException('Energy-Charts: ' . curl_error($request));
         }
 
         $power = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
@@ -109,7 +88,7 @@ final class EnergyMix
         $start = $day->getTimestamp();
         $end = $day->modify('+1 day')->getTimestamp();
         $cutoff = min($end, $now->getTimestamp());
-        $totals = array_fill_keys(array_keys(self::GENERATION_SOURCES), 0.0);
+        $totals = array_fill_keys(array_keys(self::sources()), 0.0);
         $observed = [];
         $hourTotals = [];
         $hourIntervals = [];
@@ -156,14 +135,15 @@ final class EnergyMix
         return $result;
     }
 
-    private static function summarize(array $totals): array
+    public static function summarize(array $totals): array
     {
-        $totals = array_filter($totals, static fn (float $gwh): bool => $gwh > 0);
+        $sources = self::sources();
+        $totals = array_filter(array_intersect_key($totals, $sources), static fn (float $gwh): bool => $gwh > 0);
         arsort($totals, SORT_NUMERIC);
         $total = array_sum($totals);
         $shares = [];
         foreach ($totals as $source => $gwh) {
-            [$label, $color] = self::GENERATION_SOURCES[$source];
+            [$label, $color] = $sources[$source];
             $shares[] = ['label' => $label, 'color' => $color, 'gwh' => $gwh, 'percent' => $gwh / $total * 100];
         }
 

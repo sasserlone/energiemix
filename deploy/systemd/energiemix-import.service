@@ -1,0 +1,17 @@
+[Unit]
+Description=Energiemix Energy-Charts import
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/energiemix.yokunto.de
+ExecStart=/usr/bin/python3 -B /var/www/energiemix.yokunto.de/scripts/energy_import.py sync
+TimeoutStartSec=2h
+StateDirectory=energiemix
+StateDirectoryMode=0750
+StandardOutput=append:/var/lib/energiemix/import.log
+StandardError=inherit
+NoNewPrivileges=true

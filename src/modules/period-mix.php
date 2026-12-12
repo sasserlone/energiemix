@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../objects/HistoricalData.php';
+require_once __DIR__ . '/../objects/EnergySourceData.php';
 
 $isYear = $period === 'year';
 $isAll = $period === 'all';
@@ -33,16 +33,16 @@ if ($selected === null || $selected > $current) {
 $next = $selected->modify($isYear || $isAll ? '+1 year' : '+1 month');
 if ($error === null) {
     try {
-        $history = new HistoricalData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+        $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
         if ($isAll && ($bounds = $history->dateBounds()) !== null) {
             $selected = new DateTimeImmutable(substr($bounds['start_date'], 0, 4) . '-01-01', $berlin);
             $lastYear = new DateTimeImmutable(substr($bounds['end_date'], 0, 4) . '-01-01', $berlin);
             $next = $lastYear->modify('+1 year');
         }
-        foreach ($history->findRange($selected->format('Y-m-d'), $next->format('Y-m-d')) as $date => $power) {
+        foreach ($history->findDailyTotals($selected->format('Y-m-d'), $next->format('Y-m-d')) as $date => $totals) {
             $day = new DateTimeImmutable($date, $berlin);
-            $dailyMix = EnergyMix::calculateDailyMix($power, $day, $now);
-            if (!EnergyMix::isComplete($dailyMix)) {
+            $dailyMix = EnergyMix::summarize($totals);
+            if ($dailyMix['shares'] === []) {
                 continue;
             }
 

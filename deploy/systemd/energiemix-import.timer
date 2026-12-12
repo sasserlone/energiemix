@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Energiemix import at 03:15 Europe/Berlin
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 Europe/Berlin
+Persistent=true
+
+[Install]
+WantedBy=timers.target
