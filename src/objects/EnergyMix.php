@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+final class EnergyChartsRateLimit extends RuntimeException
+{
+    public function __construct(public readonly int $retryAfter)
+    {
+        parent::__construct('Energy-Charts: HTTP 429', 429);
+    }
+}
+
 final class EnergyMix
 {
     private const GENERATION_SOURCES = [
@@ -42,13 +50,18 @@ final class EnergyMix
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FAILONERROR => true,
             CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 8,
+            CURLOPT_TIMEOUT => $end === null ? 8 : 45,
             CURLOPT_HTTPHEADER => ['Accept: application/json'],
         ]);
 
         $response = curl_exec($request);
         if ($response === false) {
-            throw new RuntimeException('Energy-Charts: ' . curl_error($request));
+            $status = (int) curl_getinfo($request, CURLINFO_RESPONSE_CODE);
+            if ($status === 429) {
+                throw new EnergyChartsRateLimit(max(60, (int) curl_getinfo($request, CURLINFO_RETRY_AFTER)));
+            }
+
+            throw new RuntimeException('Energy-Charts: ' . curl_error($request), $status);
         }
 
         $power = json_decode($response, true, flags: JSON_THROW_ON_ERROR);

@@ -42,7 +42,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Umschaltung zwischen gestapelten Tagesbalken und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. Beide Ansichten verwenden die Farben des Tagesmixes. |
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken und einer Jahrestorte. Die Balken zeigen GWh pro Monat und verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
-| Import | `/?modul=import` | Administratoren können bis zu 31 aufeinanderfolgende Kalendertage vor heute aus Energy-Charts übernehmen. Das Modul zeigt gespeicherte Tage und Tage ohne vollständige Daten an. |
+| Import | `/?modul=import` | Administratoren starten und stoppen den rückwärts laufenden Import per Knopfdruck. Pro Minute wird ein Bereich von bis zu zwei Jahren abgerufen. Das Textfeld protokolliert die Ergebnisse und Wartepausen. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
 
 Ein Benutzerkonto erhält Zugriff auf die öffentlichen Module und kann sich anmelden. Die Rolle Administrator schaltet den Import und die Nutzerverwaltung frei. Administratoren können ihre eigene Rolle nicht ändern. Ein neues Passwort beendet die bestehenden Sitzungen des betroffenen Kontos.
@@ -51,7 +51,11 @@ Die Anwendung erwartet mindestens 12 Zeichen und höchstens 72 UTF-8-Bytes pro P
 
 ## Historische Daten
 
-`historical_data` speichert je Berliner Kalendertag die Messintervalle, Intervalllänge und Einheit aus `/v2/public_power` für Deutschland. Der Import überspringt vorhandene Tage und fragt den Bereich vom ersten bis zum letzten fehlenden Tag in einem API-Aufruf ab. Nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle werden gespeichert. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet.
+`historical_data` speichert je Berliner Kalendertag die Messintervalle, Intervalllänge und Einheit aus `/v2/public_power` für Deutschland. Nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle werden gespeichert. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet.
+
+Der Import beginnt beim jüngsten fehlenden Tag bis einschließlich gestern und ruft in einer Anfrage die bis zu zwei Jahre davor einschließlich dieses Tages ab. Gespeicherte Tage innerhalb des Blocks bleiben erhalten. Danach verschiebt sich der Suchzeitraum auf den Tag vor dem Block. Der nächste Abruf startet frühestens eine Minute nach Beginn des vorherigen Abrufs. Bei HTTP 429 versucht der Import denselben Block nach mindestens einer Minute erneut und berücksichtigt eine längere Wartezeit aus `Retry-After`. Am 1. Januar 2015 endet der Rückwärtsimport. Unvollständige Tage bleiben offen und können bei einem später gestarteten Lauf erneut versucht werden. Für den laufenden Import muss die Seite geöffnet bleiben.
+
+Für den Zweijahresabruf erhöht der Import das PHP-Speicherlimit bei Bedarf auf 384 MiB und setzt das cURL-Zeitlimit auf 45 Sekunden. Ein niedrigeres PHP-Speicherlimit muss sich zur Laufzeit für diesen Abruf anpassen lassen.
 
 Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei der API angefragt und bei vollständigen Daten gespeichert. Der laufende Tag kommt live von der API. Ist MariaDB vorübergehend nicht verfügbar, kann der Tagesmix vergangene Tage weiterhin direkt abrufen.
 

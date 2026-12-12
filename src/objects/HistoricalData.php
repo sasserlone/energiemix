@@ -6,7 +6,7 @@ require_once __DIR__ . '/EnergyMix.php';
 
 final class HistoricalData
 {
-    public const MAX_IMPORT_DAYS = 31;
+    private const FIRST_IMPORT_DAY = '2015-01-01';
 
     public function __construct(private PDO $pdo)
     {
@@ -65,46 +65,77 @@ final class HistoricalData
         }
     }
 
-    public function import(DateTimeImmutable $start, DateTimeImmutable $end, DateTimeImmutable $now): array
+    public function latestMissingDay(DateTimeImmutable $candidate): ?DateTimeImmutable
     {
-        if ($start > $end || $end >= $now->setTime(0, 0)
-            || $end >= $start->modify('+' . self::MAX_IMPORT_DAYS . ' days')) {
-            throw new InvalidArgumentException('Wähle bis zu ' . self::MAX_IMPORT_DAYS . ' aufeinanderfolgende Tage vor heute.');
+        $date = $candidate->format('Y-m-d');
+        if ($date < self::FIRST_IMPORT_DAY) {
+            return null;
         }
+
+        $query = $this->pdo->prepare(
+            'SELECT data_date FROM historical_data WHERE data_date BETWEEN ? AND ? ORDER BY data_date DESC'
+        );
+        $query->execute([self::FIRST_IMPORT_DAY, $date]);
+        while (($stored = $query->fetchColumn()) !== false) {
+            if ($stored !== $date) {
+                break;
+            }
+
+            $candidate = $candidate->modify('-1 day');
+            $date = $candidate->format('Y-m-d');
+        }
+
+        return $date >= self::FIRST_IMPORT_DAY ? $candidate : null;
+    }
+
+    public function importBlock(DateTimeImmutable $end, DateTimeImmutable $now): array
+    {
+        $first = new DateTimeImmutable(self::FIRST_IMPORT_DAY, $end->getTimezone());
+        $start = max($first, $end->modify('+1 day')->modify('-2 years'));
+        $startDate = $start->format('Y-m-d');
+        $endDate = $end->format('Y-m-d');
 
         $query = $this->pdo->prepare('SELECT data_date FROM historical_data WHERE data_date BETWEEN ? AND ?');
-        $query->execute([$start->format('Y-m-d'), $end->format('Y-m-d')]);
+        $query->execute([$startDate, $endDate]);
         $existing = array_fill_keys($query->fetchAll(PDO::FETCH_COLUMN), true);
 
-        $missing = [];
-        for ($day = $start; $day <= $end; $day = $day->modify('+1 day')) {
-            $date = $day->format('Y-m-d');
-            if (!isset($existing[$date])) {
-                $missing[$date] = $day;
-            }
+        // Zweijahresantworten enthalten rund 70.000 Intervalle.
+        $memoryLimit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($memoryLimit >= 0 && $memoryLimit < 384 * 1024 * 1024 && ini_set('memory_limit', '384M') === false) {
+            throw new RuntimeException('Energiemix: Speicherlimit für den Zweijahresimport kann nicht erhöht werden.');
         }
 
-        $result = ['imported' => 0, 'existing' => count($existing), 'unavailable' => []];
-        if ($missing === []) {
-            return $result;
-        }
-
-        $power = EnergyMix::fetchPublicPower(array_key_first($missing), array_key_last($missing));
-        EnergyMix::intervalMinutes($power);
+        $power = EnergyMix::fetchPublicPower($startDate, $endDate);
+        $interval = EnergyMix::intervalMinutes($power);
         $records = [];
         foreach ($power['data'] as $record) {
-            $date = EnergyMix::intervalStart($record)->setTimezone($start->getTimezone())->format('Y-m-d');
-            if (isset($missing[$date])) {
+            $date = EnergyMix::intervalStart($record)->setTimezone($end->getTimezone())->format('Y-m-d');
+            if ($date >= $startDate && $date <= $endDate && !isset($existing[$date])) {
                 $records[$date][] = $record;
             }
         }
+        unset($power);
 
-        foreach ($missing as $date => $day) {
-            $power['data'] = $records[$date] ?? [];
-            $mix = EnergyMix::calculateDailyMix($power, $day, $now);
+        $result = [
+            'start' => $start->format('d.m.Y'),
+            'end' => $end->format('d.m.Y'),
+            'imported' => 0,
+            'existing' => count($existing),
+            'unavailable' => [],
+            'next' => $startDate === self::FIRST_IMPORT_DAY ? null : $start->modify('-1 day')->format('Y-m-d'),
+        ];
+        for ($day = $end; $day >= $start; $day = $day->modify('-1 day')) {
+            $date = $day->format('Y-m-d');
+            if (isset($existing[$date])) {
+                continue;
+            }
+
+            $dailyPower = ['unit' => 'MW', 'interval_minutes' => $interval, 'data' => $records[$date] ?? []];
+            unset($records[$date]);
+            $mix = EnergyMix::calculateDailyMix($dailyPower, $day, $now);
             if (!EnergyMix::isComplete($mix)) {
                 $result['unavailable'][] = $day->format('d.m.Y');
-            } elseif ($this->insert($date, $power)) {
+            } elseif ($this->insert($date, $dailyPower)) {
                 $result['imported']++;
             } else {
                 $result['existing']++;
