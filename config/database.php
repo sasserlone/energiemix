@@ -6,7 +6,7 @@ $path = dirname(__DIR__) . '/.env';
 $settings = [];
 if (is_readable($path)) {
     foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-        if (preg_match('/^\s*(DB_[A-Z_]+)\s*=\s*(.*)$/', $line, $match) !== 1) {
+        if (preg_match('/^\s*([A-Z_]+)\s*=\s*(.*)$/', $line, $match) !== 1) {
             continue;
         }
 
@@ -29,4 +29,5 @@ return [
     'name' => $get('DB_NAME'),
     'user' => $get('DB_USER'),
     'password' => $get('DB_PASSWORD'),
+    'backup_dir' => $get('BACKUP_DIR', '/var/lib/energiemix/backups'),
 ];

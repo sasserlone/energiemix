@@ -12,6 +12,7 @@ final class Modules
         'gesamtmix' => ['titel' => 'Gesamtmix Deutschland'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],
+        'backup' => ['titel' => 'Backup', 'admin' => true],
         'userverwaltung' => ['titel' => 'Nutzerverwaltung', 'admin' => true],
     ];
 

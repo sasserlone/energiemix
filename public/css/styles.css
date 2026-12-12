@@ -204,6 +204,32 @@ tbody tr:last-child > * { border-bottom: 0; }
 .account-item form { margin-top: 0.85rem; }
 .account-meta { margin-top: 0.75rem; }
 
+.backup-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.backup-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.backup-item:first-child { border-top: 0; padding-top: 0; }
+.backup-item a { font-weight: 650; overflow-wrap: anywhere; }
+.backup-info { display: grid; gap: 0.15rem; min-width: 0; }
+.backup-meta { margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem; }
+.backup-info .backup-meta { margin-top: 0; }
+.backup-delete { display: flex; gap: 0.5rem; }
+.backup-delete button { min-height: 2rem; font-size: 0.875rem; }
+
 .import-form {
     display: grid;
     gap: 0.55rem;

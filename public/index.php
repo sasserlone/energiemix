@@ -25,6 +25,7 @@ $moduleContent = ob_get_clean();
                 <a href="/?modul=gesamtmix" <?= $modulKey === 'gesamtmix' ? 'aria-current="page"' : '' ?>>Gesamtmix</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>
+                    <a href="/?modul=backup" <?= $modulKey === 'backup' ? 'aria-current="page"' : '' ?>>Backup</a>
                     <a href="/?modul=userverwaltung" <?= $modulKey === 'userverwaltung' ? 'aria-current="page"' : '' ?>>Nutzerverwaltung</a>
                 <?php endif; ?>
                 <?php if (Auth::userId() !== null): ?>

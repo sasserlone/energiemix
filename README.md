@@ -8,7 +8,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 ## Installation und Konfiguration
 
-1. Apache auf `public/` als DocumentRoot und `index.php` als DirectoryIndex konfigurieren. Der PHP-Prozess benötigt Schreibzugriff auf den PHP-Sitzungsspeicher sowie ausgehenden HTTPS-Zugriff auf `api.energy-charts.info`.
+1. Apache auf `public/` als DocumentRoot und `index.php` als DirectoryIndex konfigurieren. Der PHP-Prozess benötigt Schreibzugriff auf den PHP-Sitzungsspeicher sowie ausgehenden HTTPS-Zugriff auf `api.energy-charts.info`. Für das Backup-Modul werden zusätzlich die PHP-Erweiterung `zip` und `mariadb-dump` aus dem Paket `mariadb-client` benötigt.
 2. Im Projektstamm außerhalb des Webroots eine `.env` anlegen. PHP und der Python-Job müssen die Datei lesen können. Passwort und Datei gehören nicht ins Git-Repository.
 
    ```dotenv
@@ -47,11 +47,14 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
    ```sh
    sudo install -d -o www-data -g www-data -m 0750 /var/lib/energiemix
+   sudo install -d -o www-data -g www-data -m 0750 /var/lib/energiemix/backups
    sudo install -m 0644 deploy/systemd/energiemix-import.{service,timer,path} /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl enable --now energiemix-import.timer energiemix-import.path
    sudo systemctl start energiemix-import.service
    ```
+
+   `/var/lib/energiemix/backups` ist die Ablage für die ZIP-Backups. Ein abweichender Pfad lässt sich über `BACKUP_DIR` in der `.env` setzen. Das Verzeichnis muss für den PHP-Prozess beschreibbar sein und außerhalb des Webroots liegen.
 
 ## Module
 
@@ -63,11 +66,27 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Gestapelte Jahresbalken in GWh oder Prozent verlinken auf den Jahresmix. Die Torte summiert die Erzeugung je Energieträger über die gesamte importierte Historie. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können einen Lauf des täglichen Python-Jobs anfordern. Das Textfeld zeigt das Serverprotokoll. |
+| Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
 
-Ein Benutzerkonto erhält Zugriff auf die öffentlichen Module und kann sich anmelden. Die Rolle Administrator schaltet den Import und die Nutzerverwaltung frei. Administratoren können ihre eigene Rolle nicht ändern. Ein neues Passwort beendet die bestehenden Sitzungen des betroffenen Kontos.
+Ein Benutzerkonto erhält Zugriff auf die öffentlichen Module und kann sich anmelden. Die Rolle Administrator schaltet den Import, das Backup und die Nutzerverwaltung frei. Administratoren können ihre eigene Rolle nicht ändern. Ein neues Passwort beendet die bestehenden Sitzungen des betroffenen Kontos.
 
 Die Anwendung erwartet mindestens 12 Zeichen und höchstens 72 UTF-8-Bytes pro Passwort. Sie speichert Passwort-Hashes und verwendet für schreibende Formulare CSRF-Tokens.
+
+## Backups
+
+Das Modul `backup` steht ausschließlich Administratoren zur Verfügung. Es erstellt mit `mariadb-dump` einen vollständigen Dump der Datenbank `energiemix` mit Struktur und Daten und legt ihn als deflate-komprimiertes ZIP-Archiv ab. Der Dateiname lautet `energiemix-JJJJ-MM-TT_HHMMSS.zip`; darin liegt die Datei `energiemix-JJJJ-MM-TT_HHMMSS.sql`. Die Zugangsdaten übergibt das Modul in einer temporären, nur für den Dienstprozess lesbaren Optionsdatei, damit das Passwort nicht in der Prozessliste erscheint. Der Export läuft in einer Transaktion und sperrt die Tabellen nicht.
+
+Die Seite listet die vorhandenen Archive mit Datum und Größe, bietet den Download an und löscht Archive auf Anforderung. Eine automatische Aufbewahrungsfrist gibt es nicht. Für den aktuellen Datenbestand von rund 1 GB benötigt ein Backup etwa eine Minute; die Ausführung läuft ohne PHP-Zeitlimit, damit der Export auch bei einem Browser-Timeout abgeschlossen wird. Das Dienstkonto benötigt SELECT auf allen Tabellen, was für den laufenden Betrieb bereits vergeben ist.
+
+Wiederherstellung (Beispiel, überschreibt die vorhandenen Tabellen):
+
+```sh
+sudo apt install unzip
+unzip -p /var/lib/energiemix/backups/energiemix-2026-12-12_190633.zip | sudo mariadb
+```
+
+Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiemix`; die Wiederherstellung schreibt daher in die Datenbank `energiemix`. Für einen Test in einer anderen Datenbank diese beiden Zeilen ersetzen.
 
 ## Historische Daten
 
