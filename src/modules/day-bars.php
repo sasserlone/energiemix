@@ -5,6 +5,7 @@ declare(strict_types=1);
 $bars = [];
 $sources = [];
 $barNotes = [];
+$showPercent = $barMetric === 'percent';
 $hasMissingHours = false;
 $hasPartialHours = false;
 $hasRepeatedHour = false;
@@ -24,7 +25,6 @@ for ($hour = $midnight; $hour < $endOfDay; $hour += 3600) {
     }
 
     $description = '';
-    $details = [];
     if ($hourMix === null) {
         $hasMissingHours = true;
     } else {
@@ -40,7 +40,6 @@ for ($hour = $midnight; $hour < $endOfDay; $hour += 3600) {
             $source = $share['label'];
             $sources[$source] ??= ['color' => $share['color'], 'gwh' => 0.0];
             $sources[$source]['gwh'] += $share['gwh'];
-            $details[] = $source . ' ' . View::decimal($share['gwh']) . ' GWh';
         }
     }
 
@@ -51,7 +50,6 @@ for ($hour = $midnight; $hour < $endOfDay; $hour += 3600) {
         'shares' => array_column($hourMix['shares'] ?? [], 'gwh', 'label'),
         'href' => null,
         'description' => $description,
-        'details' => $details === [] ? '' : ' ' . implode(', ', $details) . '.',
     ];
 }
 
@@ -60,7 +58,9 @@ if ($hasMissingHours) {
     $barNotes[] = 'Die grauen Striche markieren Stunden ohne Messwerte.';
 }
 if ($hasPartialHours) {
-    $barNotes[] = '* Für diese Stunden liegt nur ein Teil der Messwerte vor.';
+    $barNotes[] = $showPercent
+        ? '* Die Anteile dieser Stunden beziehen sich auf die verfügbaren Messwerte.'
+        : '* Für diese Stunden liegt nur ein Teil der Messwerte vor.';
 }
 if ($hasRepeatedHour) {
     $barNotes[] = '02a und 02b sind die beiden 02-Uhr-Stunden der Zeitumstellung.';
@@ -68,6 +68,7 @@ if ($hasRepeatedHour) {
 
 $axisIncrement = 5;
 $barUnit = 'Stunde';
+$barUnitQuery = ['modul' => 'tagesmix', 'date' => $day->format('Y-m-d'), 'view' => 'bars'];
 $chartLabel = 'Stundenbalken für ' . $day->format('d.m.Y');
 $missingBarLabel = 'Keine Messwerte.';
 require __DIR__ . '/mix-bars.php';

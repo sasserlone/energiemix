@@ -10,6 +10,7 @@ $today = $now->setTime(0, 0);
 $requested = $_GET['date'] ?? $today->format('Y-m-d');
 $day = EnergyMix::parseDay($requested, $berlin);
 $chartView = ($_GET['view'] ?? null) === 'bars' ? 'bars' : 'pie';
+$barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
 $includeHours = $chartView === 'bars';
 $mix = null;
 $error = null;
@@ -64,6 +65,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
     <form method="get" class="date-form">
         <input type="hidden" name="modul" value="tagesmix">
         <input type="hidden" name="view" value="<?= $chartView ?>">
+        <input type="hidden" name="unit" value="<?= $barMetric ?>">
         <label for="day">Kalendertag</label>
         <div class="date-controls">
             <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
@@ -92,7 +94,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         </div>
         <?php if ($error === null && $hasChartData): ?>
             <?php
-            $chartQuery = ['modul' => 'tagesmix', 'date' => $date];
+            $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric];
             require __DIR__ . '/mix-views.php';
             ?>
         <?php endif; ?>

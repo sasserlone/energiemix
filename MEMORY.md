@@ -64,3 +64,14 @@
 - Der Tagesmix bietet neben der bisherigen Tagestorte gestapelte Stundenbalken in GWh. `EnergyMix::calculateDailyMix()` ermittelt die Stundenwerte bei Bedarf aus denselben Messintervallen. Datum und Diagrammansicht bleiben beim Umschalten bzw. bei der Datumsauswahl erhalten. Die Torte bleibt die Standardansicht.
 - `day-bars.php` markiert unvollständige und fehlende Stunden und zeigt bei der Zeitumstellung 23 bzw. 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst werden getrennt dargestellt. Tages-, Monats- und Jahresmix verwenden `mix-bars.php` für die Balken und `mix-views.php` für die Umschaltung.
 - PHP-Syntax, HTTP-Statuscodes, Stunde aus gespeicherten Viertelstundenwerten, Sommer- und Winterzeit sowie fehlende, doppelte und noch laufende Messintervalle geprüft. Die Ausgabe der Tagesmix-Torte und die bisherigen Balkensegmente in Monats- und Jahresmix wurden verglichen. Keine UI-Tests oder Testkonten.
+
+### GWh- und Prozentansicht der Stundenbalken
+
+- Die Stundenbalken im Tagesmix bieten einen Schalter zwischen GWh (`unit=gwh`, Standard) und Prozent (`unit=percent`). Die Prozentachse reicht von 0 bis 100. Jeder Abschnitt wird durch die Summe der erfassten Erzeugung seiner Stunde geteilt. Tooltips und zugängliche Beschreibungen geben die Werte in der gewählten Einheit an.
+- Die Einheit bleibt beim Datumswechsel und beim Wechsel zur Torte und zurück erhalten. Fehlende Stunden bleiben markiert, unvollständige Stunden beziehen sich auf die verfügbaren Messwerte. Für Stunden mit 0 GWh ist kein Prozentabschnitt darstellbar. Monats- und Jahresbalken behalten die GWh-Skala.
+- PHP-Syntax, HTTP-Statuscodes, Monats- und Tagesroute, Erhalt der Auswahl und Summe der Prozentsegmente je Stunde anhand gespeicherter Werte geprüft. Teilstunden, fehlende Messwerte und 0 GWh wurden mit Beispieldaten geprüft. Keine UI-Tests oder Testkonten.
+
+### GWh- und Prozentansicht im Monats- und Jahresmix
+
+- Die Tagesbalken im Monatsmix und die Monatsbalken im Jahresmix nutzen denselben Einheitenschalter wie die Stundenbalken. Die Standardansicht bleibt GWh. Prozentanteile beziehen sich jeweils auf die erfasste Erzeugung des einzelnen Balkens. Für Teilmonate werden die gespeicherten Tage als Bezugsgröße erläutert. Die Auswahl bleibt beim Wechsel des Zeitraums und der Diagrammansicht erhalten.
+- Das gemeinsame Template erzeugt Segmentbeschriftungen und zugängliche Prozentangaben für alle Balkenansichten. PHP-Syntax, HTTP-Routen, Auswahl und 100-Prozent-Summen anhand eines vollständigen Monats und Jahres geprüft. Einzelne Solar-Anteile und der Hinweis für einen Teilmonat wurden gegen gespeicherte Werte geprüft. Keine UI-Tests oder Testkonten.

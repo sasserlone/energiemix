@@ -14,6 +14,7 @@ $columnInterval = $isYear ? '+1 month' : '+1 day';
 $requested = $_GET[$period] ?? $current->format($periodFormat);
 $selected = is_string($requested) ? EnergyMix::parseDay($requested . ($isYear ? '-01-01' : '-01'), $berlin) : null;
 $chartView = ($_GET['view'] ?? null) === 'pie' ? 'pie' : 'bars';
+$barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
 $columnMixes = [];
 $sources = [];
 $storedDays = 0;
@@ -73,6 +74,7 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
     <form method="get" class="date-form">
         <input type="hidden" name="modul" value="<?= View::e($modulKey) ?>">
         <input type="hidden" name="view" value="<?= $chartView ?>">
+        <input type="hidden" name="unit" value="<?= $barMetric ?>">
         <label for="<?= $period ?>"><?= $isYear ? 'Kalenderjahr' : 'Kalendermonat' ?></label>
         <div class="date-controls">
             <?php if ($isYear): ?>
@@ -97,7 +99,7 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
         </div>
         <?php if ($error === null && $columnMixes !== []): ?>
             <?php
-            $chartQuery = ['modul' => $modulKey, $period => $periodValue];
+            $chartQuery = ['modul' => $modulKey, $period => $periodValue, 'unit' => $barMetric];
             require __DIR__ . '/mix-views.php';
             ?>
         <?php endif; ?>
@@ -154,11 +156,14 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
             ];
         }
         if ($hasPartialMonths) {
-            $barNotes[] = '* Für diese Monate liegen nur für einen Teil der Tage Daten vor.';
+            $barNotes[] = $barMetric === 'percent'
+                ? '* Die Anteile dieser Monate beziehen sich auf die gespeicherten Tage.'
+                : '* Für diese Monate liegen nur für einen Teil der Tage Daten vor.';
         }
 
         $axisIncrement = 100;
         $barUnit = $isYear ? 'Monat' : 'Tag';
+        $barUnitQuery = ['modul' => $modulKey, $period => $periodValue, 'view' => 'bars'];
         $chartLabel = ($isYear ? 'Monatsbalken' : 'Tagesbalken') . ' für ' . $periodLabel;
         $missingBarLabel = 'Keine gespeicherten Daten.';
         require __DIR__ . '/mix-bars.php';

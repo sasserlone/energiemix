@@ -38,9 +38,9 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
-| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Umschaltung zwischen Tagestorte und gestapelten Stundenbalken. Die Balken zeigen GWh je Stunde und Energieträger. |
-| Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Umschaltung zwischen gestapelten Tagesbalken und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. Beide Ansichten verwenden die Farben des Tagesmixes. |
-| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken und einer Jahrestorte. Die Balken zeigen GWh pro Monat und verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
+| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Umschaltung zwischen Tagestorte und gestapelten Stundenbalken. Die Balken zeigen je Energieträger wahlweise GWh oder Prozentanteile an der jeweiligen Stunde. |
+| Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit gestapelten Tagesbalken in GWh oder Prozent und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. |
+| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken in GWh oder Prozent und einer Jahrestorte. Die Balken verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren starten und stoppen den rückwärts laufenden Import per Knopfdruck. Pro Minute wird ein Bereich von bis zu zwei Jahren abgerufen. Das Textfeld protokolliert die Ergebnisse und Wartepausen. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
@@ -61,6 +61,10 @@ Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei 
 
 Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balkenansicht summiert die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt. Beim Datumswechsel bleibt die gewählte Ansicht erhalten.
 
+Die Stundenbalken öffnen standardmäßig in GWh (`view=bars&unit=gwh`). In der Prozentansicht (`view=bars&unit=percent`) steht ein voller Balken für die gesamte erfasste Erzeugung dieser Stunde. Bei unvollständigen Stunden beziehen sich die Anteile auf die verfügbaren Messwerte. Beim Datums- oder Diagrammwechsel bleibt die Einheit ausgewählt.
+
 Der Monatsmix liest den gewählten Kalendermonat ausschließlich aus `historical_data`. Beim Öffnen erscheint der laufende Monat als Balkendiagramm. Tage ohne gespeicherte Werte sind dort markiert. Jeder vorhandene Balken verlinkt auf den Tagesmix für dieses Datum. Die Tortenansicht summiert die GWh der gespeicherten Tage je Energieträger und berechnet die Anteile aus diesen Summen. Bei einem Monatswechsel bleibt die gewählte Ansicht erhalten. Weitere Monate lassen sich mit dem Importmodul ergänzen.
 
 Der Jahresmix verwendet dieselbe Datenbank und beginnt mit dem laufenden Berliner Kalenderjahr. Beim Jahreswechsel bleibt die gewählte Diagrammansicht erhalten. Die Jahrestorte fasst die gespeicherten Tage zusammen. Die Monatsbalken unterscheiden vollständige Monate, unvollständige Monate und Monate ohne Daten. Bei unvollständigen Monaten entspricht der Balken der Summe der erfassten Tage.
+
+Im Monats- und Jahresmix zeigen die Balken standardmäßig GWh. Mit `unit=percent` werden die Anteile pro Balken auf die erfasste Erzeugung des jeweiligen Tages beziehungsweise Monats bezogen. Die gewählte Einheit bleibt beim Wechsel des Zeitraums oder der Diagrammansicht erhalten.
