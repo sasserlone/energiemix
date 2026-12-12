@@ -9,6 +9,7 @@ $now = new DateTimeImmutable('now', $berlin);
 $currentMonth = $now->modify('first day of this month')->setTime(0, 0);
 $requested = $_GET['month'] ?? $currentMonth->format('Y-m');
 $month = is_string($requested) ? EnergyMix::parseDay($requested . '-01', $berlin) : null;
+$chartView = ($_GET['view'] ?? null) === 'pie' ? 'pie' : 'bars';
 $dailyMixes = [];
 $sources = [];
 $error = null;
@@ -23,13 +24,16 @@ if ($month === null || $month > $currentMonth) {
         $nextMonth = $month->modify('+1 month');
         foreach ($history->findRange($month->format('Y-m-d'), $nextMonth->format('Y-m-d')) as $date => $power) {
             $day = new DateTimeImmutable($date, $berlin);
-            $mix = EnergyMix::calculateDailyMix($power, $day, $now);
-            if (!EnergyMix::isComplete($mix)) {
+            $dailyMix = EnergyMix::calculateDailyMix($power, $day, $now);
+            if (!EnergyMix::isComplete($dailyMix)) {
                 continue;
             }
 
-            $dailyMixes[$date] = ['total' => $mix['total'], 'shares' => array_column($mix['shares'], 'gwh', 'label')];
-            foreach ($mix['shares'] as $share) {
+            $dailyMixes[$date] = [
+                'total' => $dailyMix['total'],
+                'shares' => array_column($dailyMix['shares'], 'gwh', 'label'),
+            ];
+            foreach ($dailyMix['shares'] as $share) {
                 $label = $share['label'];
                 $sources[$label] ??= ['color' => $share['color'], 'gwh' => 0.0];
                 $sources[$label]['gwh'] += $share['gwh'];
@@ -44,22 +48,21 @@ if ($month === null || $month > $currentMonth) {
 
 $monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 $monthLabel = $monthNames[(int) $month->format('n') - 1] . ' ' . $month->format('Y');
+$monthValue = $month->format('Y-m');
 $daysInMonth = (int) $month->format('t');
-$maximum = max([0, ...array_column($dailyMixes, 'total')]);
-$axisStep = max(100, (int) ceil($maximum / 4 / 100) * 100);
-$axisMax = $axisStep * 4;
 uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh']);
 ?>
 <header class="intro">
     <div>
         <h1>Monatsmix Deutschland</h1>
-        <p>Öffentliche Nettostromerzeugung pro Tag nach Energieträger</p>
+        <p>Öffentliche Nettostromerzeugung nach Energieträger</p>
     </div>
     <form method="get" class="date-form">
         <input type="hidden" name="modul" value="monatsmix">
+        <input type="hidden" name="view" value="<?= $chartView ?>">
         <label for="month">Kalendermonat</label>
         <div class="date-controls">
-            <input type="month" id="month" name="month" value="<?= $month->format('Y-m') ?>"
+            <input type="month" id="month" name="month" value="<?= $monthValue ?>"
                 max="<?= $currentMonth->format('Y-m') ?>" placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}" required>
             <button type="submit">Anzeigen</button>
         </div>
@@ -68,9 +71,19 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
 
 <section class="panel" aria-labelledby="month-heading">
     <header class="panel-header">
-        <h2 id="month-heading"><?= View::e($monthLabel) ?></h2>
-        <?php if ($error === null): ?>
-            <p class="status"><?= count($dailyMixes) ?> von <?= $daysInMonth ?> Tagen mit Daten</p>
+        <div>
+            <h2 id="month-heading"><?= View::e($monthLabel) ?></h2>
+            <?php if ($error === null): ?>
+                <p class="status"><?= count($dailyMixes) ?> von <?= $daysInMonth ?> Tagen mit Daten</p>
+            <?php endif; ?>
+        </div>
+        <?php if ($error === null && $dailyMixes !== []): ?>
+            <nav class="month-views" aria-label="Diagrammansicht">
+                <?php foreach (['bars' => 'Balkendiagramm', 'pie' => 'Tortendiagramm'] as $view => $label): ?>
+                    <?php $query = http_build_query(['modul' => 'monatsmix', 'month' => $monthValue, 'view' => $view]); ?>
+                    <a href="?<?= View::e($query) ?>"<?= $view === $chartView ? ' aria-current="true"' : '' ?>><?= $label ?></a>
+                <?php endforeach; ?>
+            </nav>
         <?php endif; ?>
     </header>
 
@@ -78,7 +91,25 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
         <p class="notice" role="alert"><?= View::e($error) ?></p>
     <?php elseif ($dailyMixes === []): ?>
         <p class="notice">Für diesen Monat sind keine Erzeugungsdaten gespeichert.</p>
+    <?php elseif ($chartView === 'pie'): ?>
+        <?php
+        $monthTotal = array_sum(array_column($sources, 'gwh'));
+        $shares = [];
+        foreach ($sources as $label => $source) {
+            $shares[] = $source + ['label' => $label, 'percent' => $source['gwh'] / $monthTotal * 100];
+        }
+        $mix = ['total' => $monthTotal, 'shares' => $shares];
+        $mixTotalLabel = count($dailyMixes) === $daysInMonth
+            ? 'Stromerzeugung im Monat'
+            : 'Stromerzeugung an den erfassten Tagen';
+        require __DIR__ . '/mix-pie.php';
+        ?>
     <?php else: ?>
+        <?php
+        $maximum = max(array_column($dailyMixes, 'total'));
+        $axisStep = max(100, (int) ceil($maximum / 4 / 100) * 100);
+        $axisMax = $axisStep * 4;
+        ?>
         <figure class="month-figure">
             <div class="month-unit">GWh pro Tag</div>
             <div class="month-scroll" role="region" aria-label="Tagesbalken für <?= View::e($monthLabel) ?>" tabindex="0">

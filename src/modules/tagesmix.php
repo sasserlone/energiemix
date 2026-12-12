@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../objects/HistoricalData.php';
 
-$displayAmount = static fn (float $value): string => $value < 0.05 ? '< 0,1' : View::decimal($value);
-
 $berlin = new DateTimeZone('Europe/Berlin');
 $now = new DateTimeImmutable('now', $berlin);
 $today = $now->setTime(0, 0);
@@ -52,14 +50,6 @@ if ($day === null || $day > $today) {
     }
 }
 
-$stops = [];
-$start = 0.0;
-foreach ($mix['shares'] ?? [] as $share) {
-    $end = $start + $share['percent'];
-    $stops[] = sprintf('%s %.8F%%, %s %.8F%%', $share['color'], $start, $share['color'], $end);
-    $start = $end;
-}
-
 $date = $day->format('Y-m-d');
 ?>
 <header class="intro">
@@ -98,41 +88,10 @@ $date = $day->format('Y-m-d');
 
     <?php if ($error !== null): ?>
         <p class="notice" role="alert"><?= View::e($error) ?></p>
-    <?php elseif ($stops === []): ?>
+    <?php elseif (($mix['shares'] ?? []) === []): ?>
         <p class="notice">Für diesen Tag liegen keine darstellbaren Erzeugungsdaten vor.</p>
     <?php else: ?>
-        <div class="mix">
-            <figure class="figure">
-                <div class="pie" aria-hidden="true"
-                    style="--slices: <?= View::e(implode(', ', $stops)) ?>"></div>
-                <figcaption class="total">
-                    <strong><?= View::decimal($mix['total']) ?> <span>GWh</span></strong>
-                    <span>Stromerzeugung gesamt</span>
-                </figcaption>
-            </figure>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Energieträger</th>
-                        <th scope="col">GWh</th>
-                        <th scope="col">Anteil</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($mix['shares'] as $share): ?>
-                        <tr>
-                            <th scope="row">
-                                <span class="swatch" aria-hidden="true" style="--tone: <?= $share['color'] ?>"></span>
-                                <?= View::e($share['label']) ?>
-                            </th>
-                            <td><?= View::e($displayAmount($share['gwh'])) ?></td>
-                            <td><?= View::e($displayAmount($share['percent'])) ?>&nbsp;%</td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
+        <?php require __DIR__ . '/mix-pie.php'; ?>
     <?php endif; ?>
 </section>
 

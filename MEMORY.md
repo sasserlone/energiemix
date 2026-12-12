@@ -34,3 +34,9 @@
 - Das öffentliche Modul `monatsmix` ist in der Hauptnavigation verlinkt. Es öffnet den laufenden Berliner Kalendermonat und bietet eine Monatsauswahl. Jede Tagesmenge in GWh erscheint als gestapelter Balken, dessen Segmente die Farben und Erzeugungsmengen der Energieträger aus dem Tagesmix verwenden.
 - `HistoricalData::findRange()` liest den Monat mit einer Bereichsabfrage aus `historical_data`. Die Ansicht verwendet die vorhandene Tagesberechnung, markiert fehlende Tage und verlinkt gespeicherte Tage mit dem Tagesmix. Die Monatsansicht benötigt keinen Live-Abruf von Energy-Charts.
 - PHP-Syntax, HTTP-Statuscodes für gültige, fehlende und ungültige Monate sowie ein simulierter DB-Fehler geprüft. Die Ausgabe für einen vollständigen Monat lief ohne cURL. Monatsgrenzen, 31 Tagesplätze, fehlende Tage und die GWh-Segmenthöhe am Tag der Zeitumstellung wurden anhand gespeicherter Werte geprüft. Keine UI-Tests durchgeführt und keine Testkonten angelegt.
+
+### Tortenansicht im Monatsmix
+
+- Im Monatsmix lässt sich zwischen Balkendiagramm und Tortendiagramm umschalten. Balken sind die Standardansicht. Die Ansichten sind über `view=bars` und `view=pie` verlinkt. Die Umschaltung erhält den Monat, die Datumsauswahl erhält die gewählte Ansicht.
+- Die Monatstorte summiert die GWh je Energieträger aus den gespeicherten Tagen und berechnet daraus die Anteile. Bei unvollständigen Monaten bezieht sich die Summe auf die erfassten Tage. Tagesmix und Monatsmix verwenden für Torte und Wertetabelle das gemeinsame Template `src/modules/mix-pie.php`.
+- PHP-Syntax und HTTP-Routen geprüft. Die serverseitige Ausgabe wurde auf Ansichtswechsel, Monatswerte und gewichtete Anteile, leere und unvollständige Monate sowie unveränderte Tageswerte geprüft. Die Monatstorte lief ohne cURL. Keine UI-Tests oder Testkonten.

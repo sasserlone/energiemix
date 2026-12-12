@@ -204,6 +204,28 @@ tbody tr:last-child > * { border-bottom: 0; }
 .account-item form { margin-top: 0.85rem; }
 .account-meta { margin-top: 0.75rem; }
 
+.month-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--paper);
+}
+
+.month-views a {
+    padding: 0.4rem 0.65rem;
+    border-radius: 0.35rem;
+    color: var(--green);
+    font-size: 0.875rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.month-views a:hover { background: #e8eee8; }
+.month-views a[aria-current="true"] { color: #fff; background: var(--green); }
+
 .month-figure { padding: clamp(0.85rem, 3vw, 2rem); }
 
 .month-unit {
