@@ -28,6 +28,7 @@ ONE_DAY = timedelta(days=1)
 FIRST_FULL_DAY = date(2015, 1, 2)
 API = "https://api.energy-charts.info/v2/public_power"
 GENERATORS = frozenset(json.loads((ROOT / "config/energy-sources.json").read_text()))
+INDICATORS = tuple(json.loads((ROOT / "config/energy-indicators.json").read_text()))
 STATE_DIR = Path("/var/lib/energiemix")
 
 
@@ -131,9 +132,17 @@ def store_days(connection, days, *, bulk=False):
                         cursor.executemany(
                             "INSERT INTO energy_source_date (date_time, energy_typ, power) VALUES (%s, %s, %s)", rows
                         )
+                    stats = {}
+                    for _, source, power in rows:
+                        if source in INDICATORS and power is not None:
+                            readings = stats.setdefault(source, [0.0, 0])
+                            readings[0] += power
+                            readings[1] += 1
                     cursor.execute(
-                        "INSERT INTO energy_source_day (data_date, interval_minutes, totals) VALUES (%s, %s, %s)",
-                        (day, minutes, json.dumps(totals, separators=(",", ":"), allow_nan=False)),
+                        "INSERT INTO energy_source_day (data_date, interval_minutes, totals, indicators) "
+                        "VALUES (%s, %s, %s, %s)",
+                        (day, minutes, json.dumps(totals, separators=(",", ":"), allow_nan=False),
+                         json.dumps(stats, separators=(",", ":"), allow_nan=False)),
                     )
             connection.commit()
         except Exception:
@@ -171,6 +180,36 @@ def migrate(connection):
         total_rows += sum(len(day[3]) for day in days)
         if offset % 128 == 0 or offset + len(days) == len(pending):
             logging.info("Migration: %d/%d Tage, %d Messwerte.", offset + len(days), len(pending), total_rows)
+
+
+def backfill_indicators(connection):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT data_date FROM energy_source_day WHERE indicators IS NULL ORDER BY data_date")
+        pending = [row[0] for row in cursor]
+        logging.info("Zusatzwerte: %d Tage offen.", len(pending))
+        series = ", ".join(["%s"] * len(INDICATORS))
+        for offset in range(0, len(pending), 128):
+            updates = []
+            for day in pending[offset:offset + 128]:
+                start = datetime.combine(day, clock_time.min, BERLIN).astimezone(UTC).replace(tzinfo=None)
+                end = datetime.combine(day + ONE_DAY, clock_time.min, BERLIN).astimezone(UTC).replace(tzinfo=None)
+                cursor.execute(
+                    "SELECT energy_typ, SUM(power), COUNT(power) FROM energy_source_date "
+                    f"WHERE date_time >= %s AND date_time < %s AND energy_typ IN ({series}) "
+                    "AND power IS NOT NULL GROUP BY energy_typ",
+                    (start, end, *INDICATORS),
+                )
+                stats = {source: [float(total), count] for source, total, count in cursor}
+                updates.append((json.dumps(stats, separators=(",", ":"), allow_nan=False), day))
+
+            connection.begin()
+            try:
+                cursor.executemany("UPDATE energy_source_day SET indicators = %s WHERE data_date = %s AND indicators IS NULL", updates)
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+        logging.info("Zusatzwerte für %d Tage übernommen.", len(pending))
 
 
 def retry_seconds(value):
@@ -259,7 +298,7 @@ def sync(connection, end=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("migrate", "sync"))
+    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators"))
     command = parser.parse_args().command
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
@@ -272,8 +311,10 @@ def main():
             if command == "sync":
                 (STATE_DIR / "import.request").unlink(missing_ok=True)
                 sync(connection)
-            else:
+            elif command == "migrate":
                 migrate(connection)
+            else:
+                backfill_indicators(connection)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
         logging.error("%s fehlgeschlagen: %s", command, error)
         return 1

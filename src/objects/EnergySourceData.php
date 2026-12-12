@@ -10,6 +10,21 @@ final class EnergySourceData
     {
     }
 
+    /** @return array<string, string> */
+    public function sourceGroups(): array
+    {
+        $groups = [];
+        $rows = $this->pdo->query('SELECT energy_source, energy_typ FROM energy_source_group ORDER BY id');
+        foreach ($rows as $row) {
+            $group = trim($row['energy_typ']);
+            if ($group !== '') {
+                $groups[$row['energy_source']] ??= $group;
+            }
+        }
+
+        return $groups;
+    }
+
     public function find(DateTimeImmutable $day): ?array
     {
         $query = $this->pdo->prepare('SELECT interval_minutes FROM energy_source_day WHERE data_date = ?');
@@ -48,19 +63,25 @@ final class EnergySourceData
     }
 
     /** @return Generator<string, array> */
-    public function findDailyTotals(string $start, string $endExclusive): Generator
+    public function findDailySummaries(string $start, string $endExclusive): Generator
     {
         $query = $this->pdo->prepare(
-            'SELECT data_date, totals FROM energy_source_day WHERE data_date >= ? AND data_date < ? ORDER BY data_date'
+            'SELECT data_date, totals, interval_minutes, indicators FROM energy_source_day
+             WHERE data_date >= ? AND data_date < ? ORDER BY data_date'
         );
         $query->execute([$start, $endExclusive]);
         while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
             $totals = json_decode($row['totals'], true, flags: JSON_THROW_ON_ERROR);
-            if (!is_array($totals)) {
+            $indicators = $row['indicators'] === null ? [] : json_decode($row['indicators'], true, flags: JSON_THROW_ON_ERROR);
+            if (!is_array($totals) || !is_array($indicators)) {
                 throw new UnexpectedValueException('Ungültige Tagessummen in energy_source_day.');
             }
 
-            yield $row['data_date'] => $totals;
+            yield $row['data_date'] => [
+                'totals' => $totals,
+                'intervalMinutes' => (int) $row['interval_minutes'],
+                'indicators' => $indicators,
+            ];
         }
     }
 }

@@ -18,7 +18,10 @@ $selected = $isAll ? $current
 $chartView = ($_GET['view'] ?? null) === 'pie' ? 'pie' : 'bars';
 $barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
 $columnMixes = [];
-$sources = [];
+$sourceGroups = null;
+$periodTotals = [];
+$indicatorTotals = [];
+$storedIntervals = 0;
 $storedDays = 0;
 $error = null;
 
@@ -34,29 +37,32 @@ $next = $selected->modify($isYear || $isAll ? '+1 year' : '+1 month');
 if ($error === null) {
     try {
         $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+        $sourceGroups = $history->sourceGroups();
         if ($isAll && ($bounds = $history->dateBounds()) !== null) {
             $selected = new DateTimeImmutable(substr($bounds['start_date'], 0, 4) . '-01-01', $berlin);
             $lastYear = new DateTimeImmutable(substr($bounds['end_date'], 0, 4) . '-01-01', $berlin);
             $next = $lastYear->modify('+1 year');
         }
-        foreach ($history->findDailyTotals($selected->format('Y-m-d'), $next->format('Y-m-d')) as $date => $totals) {
+        foreach ($history->findDailySummaries($selected->format('Y-m-d'), $next->format('Y-m-d')) as $date => $summary) {
             $day = new DateTimeImmutable($date, $berlin);
-            $dailyMix = EnergyMix::summarize($totals);
-            if ($dailyMix['shares'] === []) {
+            if ($chartView === 'pie') {
+                $minutes = $summary['intervalMinutes'];
+                $storedIntervals += intdiv($day->modify('+1 day')->getTimestamp() - $day->getTimestamp(), $minutes * 60);
+                EnergyMix::mergeIndicatorStats($indicatorTotals, $summary['indicators'], $minutes);
+            }
+            $totals = EnergyMix::positiveSourceTotals($summary['totals']);
+            if ($totals === []) {
                 continue;
             }
 
             $key = $day->format($columnFormat);
-            $columnMixes[$key] ??= ['total' => 0.0, 'shares' => [], 'days' => 0];
-            $columnMixes[$key]['total'] += $dailyMix['total'];
+            $columnMixes[$key] ??= ['totals' => [], 'days' => 0];
             $columnMixes[$key]['days']++;
             $storedDays++;
 
-            foreach ($dailyMix['shares'] as $share) {
-                $label = $share['label'];
-                $columnMixes[$key]['shares'][$label] = ($columnMixes[$key]['shares'][$label] ?? 0.0) + $share['gwh'];
-                $sources[$label] ??= ['color' => $share['color'], 'gwh' => 0.0];
-                $sources[$label]['gwh'] += $share['gwh'];
+            foreach ($totals as $source => $gwh) {
+                $columnMixes[$key]['totals'][$source] = ($columnMixes[$key]['totals'][$source] ?? 0.0) + $gwh;
+                $periodTotals[$source] = ($periodTotals[$source] ?? 0.0) + $gwh;
             }
         }
     } catch (Exception $exception) {
@@ -80,7 +86,8 @@ if (!$isAll) {
 }
 $daysInPeriod = (int) $selected->diff($next)->format('%a');
 $columns = $isAll ? (int) $selected->diff($next)->format('%y') : ($isYear ? 12 : $daysInPeriod);
-uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh']);
+$periodMix = EnergyMix::summarize($periodTotals, $sourceGroups);
+$sources = array_column($periodMix['shares'], null, 'label');
 ?>
 <header class="intro">
     <div>
@@ -132,12 +139,12 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
         <p class="notice"><?= View::e($emptyMessage) ?></p>
     <?php elseif ($chartView === 'pie'): ?>
         <?php
-        $periodTotal = array_sum(array_column($sources, 'gwh'));
-        $shares = [];
-        foreach ($sources as $label => $source) {
-            $shares[] = $source + ['label' => $label, 'percent' => $source['gwh'] / $periodTotal * 100];
-        }
-        $mix = ['total' => $periodTotal, 'shares' => $shares];
+        $mix = $periodMix + [
+            'indicators' => EnergyMix::summarizeIndicators($indicatorTotals),
+            'intervals' => $storedIntervals,
+            'dayIntervals' => $storedIntervals,
+        ];
+        $indicatorHeading = $isAll ? 'Weitere Gesamtwerte' : ($isYear ? 'Weitere Jahreswerte' : 'Weitere Monatswerte');
         $mixTotalLabel = $storedDays === $daysInPeriod
             ? ($isAll ? 'Stromerzeugung im gesamten Zeitraum' : ($isYear ? 'Stromerzeugung im Jahr' : 'Stromerzeugung im Monat'))
             : 'Stromerzeugung an den erfassten Tagen';
@@ -154,7 +161,8 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
         $hasPartialColumns = false;
         for ($column = $selected; $column < $next; $column = $column->modify($columnInterval)) {
             $key = $column->format($columnFormat);
-            $columnMix = $columnMixes[$key] ?? null;
+            $columnData = $columnMixes[$key] ?? null;
+            $columnMix = $columnData === null ? null : EnergyMix::summarize($columnData['totals'], $sourceGroups);
             $monthName = $monthNames[(int) $column->format('n') - 1];
             $columnLabel = $isAll ? $key : ($isYear ? mb_substr($monthName, 0, 3, 'UTF-8') : $column->format('j'));
             $name = $isAll ? $key : ($isYear ? $monthName . ' ' . $periodValue : $column->format('d.m.Y'));
@@ -162,10 +170,10 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
             $description = '';
             if ($columnMix !== null) {
                 $description = $name . ': ' . View::decimal($columnMix['total']) . ' GWh.';
-                if (($isAll || $isYear) && $columnMix['days'] < $expectedDays) {
+                if (($isAll || $isYear) && $columnData['days'] < $expectedDays) {
                     $hasPartialColumns = true;
                     $columnLabel .= '*';
-                    $description .= ' ' . $columnMix['days'] . ' von ' . $expectedDays . ' Tagen mit Daten.';
+                    $description .= ' ' . $columnData['days'] . ' von ' . $expectedDays . ' Tagen mit Daten.';
                 }
                 $description .= $isAll ? ' Jahresmix öffnen' : ($isYear ? ' Monatsmix öffnen' : ' Tagesmix öffnen');
             }
@@ -173,7 +181,7 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
                 'datetime' => $key,
                 'label' => $columnLabel,
                 'total' => $columnMix['total'] ?? null,
-                'shares' => $columnMix['shares'] ?? [],
+                'shares' => array_column($columnMix['shares'] ?? [], 'gwh', 'label'),
                 'href' => '/?' . ($isAll ? 'modul=jahresmix&year=' : ($isYear ? 'modul=monatsmix&month=' : 'date=')) . $key,
                 'description' => $description,
             ];

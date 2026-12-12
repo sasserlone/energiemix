@@ -101,3 +101,26 @@
 - Der Server war während der Messungen I/O-limitiert (zeitweise nur etwa 4 MB/s beim Lesen und Schreiben); die ZIP-Dauer schwankte dadurch stark zwischen 18 und 211 s. `ZipArchive::open()` liefert im Fehlerfall einen Code statt `true` und scheitert sonst still mit `numFiles = 0`.
 - Download läuft über `?modul=backup&aktion=download&datei=...` mit `session_write_close()`, `ob_end_clean()` und `readfile()`. Dateinamen werden gegen `^energiemix-\d{4}-\d{2}-\d{2}_\d{6}(-\d+)?\.zip$` geprüft, damit kein Pfadwechsel möglich ist. Erstellen und Löschen prüfen das CSRF-Token; der Adminschutz kommt aus `Modules::requiresAdmin` und einer erneuten Rollenprüfung im Modul.
 - Geprüft: PHP-Syntax, Gast-Zugriff (403), Admin-Ausgabe, CSRF-Fehler, unbekannte Aktion, ungültiger Downloadname, Traversal-Versuch, Sperre bei parallelem Lauf sowie Erstellen, Auflisten und Löschen eines Backups. Ein vollständiger Restore des ZIP-Archivs in eine temporäre Datenbank ergab identische Zeilenzahlen in allen fünf Tabellen (9.037.824 / 4.362 / 4.362 / 1 / 1); der Import dauerte wegen der I/O-Last etwa 19 Minuten. `unzip` fehlt auf dem Server, entpackt wurde mit `ZipArchive::extractTo`; die Testdatenbank und alle Testdateien wurden entfernt. Keine UI-Tests, keine Testkonten.
+
+### Weitere Tageswerte unter dem Tortendiagramm
+
+- Der Tagesmix zeigt unter der Torte Netzlast, Residuallast, die Erneuerbaren-Anteile an Netzlast und Erzeugung, Stromverbrauch der Pumpspeicher und den grenzüberschreitenden Handelssaldo. Alle Werte stammen aus den bereits geladenen Messintervallen. Die Leistungsreihen werden in GWh summiert. Die Anteile sind Mittelwerte der verfügbaren Intervalle. Der Pumpspeicherverbrauch wird mit umgekehrtem Vorzeichen ausgegeben, ein negativer Handelssaldo als Nettoexport.
+- Die Berechnung berücksichtigt abgeschlossene Intervalle je Messreihe und unterscheidet 0 von fehlenden Daten. PHP-Syntax, Werte für den 10.12.2026 gegen MariaDB, HTTP-Routen, Datenlücken, Duplikate und die Tagesgrenze bei der Zeitumstellung geprüft. Keine UI-Tests oder Testkonten.
+
+### Energieträgergruppen im Tagesmix
+
+- Die Torte und die Stundenbalken des Tagesmixes lesen ihre Gruppen aus `energy_source_group`. Die Gruppen summieren die bisher pro Erzeugungsreihe ausgewiesenen Mengen. Die zusätzlichen Tageswerte bleiben separate Kennzahlen. Monats-, Jahres- und Gesamtmix verwenden weiterhin die Einzelreihen.
+- In MariaDB wurden acht fehlende Zuordnungen als „Sonstige“ ergänzt. Die zuvor gepflegten Gruppen haben Vorrang. `database/energy_source_group.sql` stellt die Tabelle und Startzuordnungen bereit. Das Dienstkonto hat SELECT auf die Tabelle.
+- PHP-Syntax, Summen und Gruppenwerte anhand gespeicherter Messdaten, sechs Gruppen am 10.12.2026, historische Kernenergie, Sommerzeit-Rückstellung, HTTP-Routen und wiederholtes Einspielen des Mappings geprüft. Keine UI-Tests oder Testkonten.
+
+### Aufklappbare Gruppen in der Tagesmix-Tabelle
+
+- Die Wertetabelle neben der Tagestorte zeigt zunächst die Gruppen aus `energy_source_group`. Jede Gruppe lässt sich unabhängig auf- und zuklappen. Ihre eingerückten Reihen zeigen die GWh der beteiligten Energieträger und ihren jeweiligen Anteil an der gesamten erfassten Erzeugung des Tages.
+- Die Berechnung liefert Gruppen und Einzelwerte aus denselben Messdaten. `mix-groups.js` verwaltet die sichtbaren Zeilen und den Status `aria-expanded`. PHP- und JavaScript-Syntax, Gruppenzuordnung und Einzelwerte gegen MariaDB, unabhängiges Umschalten sowie die HTTP-Auslieferung geprüft. Keine UI-Tests oder Testkonten.
+
+### Energieträgergruppen und Zusatzwerte in Monats-, Jahres- und Gesamtmix
+
+- Alle drei Module verwenden in Torte und Balken die Zuordnungen aus `energy_source_group`. Die Tabelle neben der Torte lässt sich pro Gruppe aufklappen. Die Einzelanteile beziehen sich auf die gesamte erfasste Erzeugung des gewählten Zeitraums.
+- Unter der Torte erscheinen die sechs Zusatzwerte des Tagesmixes für den gewählten Zeitraum. Energiemengen werden in GWh summiert. Die beiden Erneuerbaren-Anteile werden über verfügbare Messwerte nach Intervalllänge gewichtet. PHP und Python teilen die Definitionen in `config/energy-indicators.json`.
+- `energy_source_day.indicators` speichert Summe und Anzahl der Messwerte pro Zusatzreihe und Tag. Der Python-Importjob schreibt diese Werte zusammen mit den Tagessummen. `backfill-indicators` hat auf dem Server die 4.362 bereits importierten Tage ergänzt. Ein Wiederholungslauf fand 0 offene Tage.
+- Geprüft wurden PHP-, JavaScript- und Python-Syntax, Gruppentabellen, Balken und HTTP-Ausgabe aller drei Module, Kennzahlen gegen MariaDB-Rohdaten, Intervallgewichtung, fehlende Werte und Python-Import mit temporären Tabellen. Keine UI-Tests oder Testkonten.

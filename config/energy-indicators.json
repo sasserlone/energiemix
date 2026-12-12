@@ -1,0 +1,8 @@
+{
+    "load": ["Netzlast", "GWh"],
+    "residual_load": ["Residuallast", "GWh"],
+    "renewable_share_of_load": ["Erneuerbare an der Netzlast (Ø)", "%"],
+    "renewable_share_of_generation": ["Erneuerbare an der Erzeugung (Ø)", "%"],
+    "hydro_pumped_storage_consumption": ["Stromverbrauch der Pumpspeicher", "GWh"],
+    "cross_border_electricity_trading": ["Grenzüberschreitender Stromhandel (Saldo)", "GWh"]
+}

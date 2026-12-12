@@ -14,3 +14,5 @@ CREATE TABLE IF NOT EXISTS energy_source_day (
     imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (data_date)
 ) ENGINE=InnoDB;
+
+ALTER TABLE energy_source_day ADD COLUMN IF NOT EXISTS indicators JSON NULL;

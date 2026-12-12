@@ -20,12 +20,20 @@ if ($day === null || $day > $today) {
     $error = 'Bitte wähle ein gültiges Datum bis einschließlich heute.';
     $day = $today;
 } else {
-    if ($day < $today) {
+    $history = null;
+    $sourceGroups = null;
+    try {
+        $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+        $sourceGroups = $history->sourceGroups();
+    } catch (Exception $exception) {
+        error_log('Energiemix: Energieträgergruppen konnten nicht gelesen werden (' . get_class($exception) . ').');
+    }
+
+    if ($day < $today && $history !== null) {
         try {
-            $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
             $stored = $history->find($day);
             if ($stored !== null) {
-                $mix = EnergyMix::calculateDailyMix($stored, $day, $now, $includeHours);
+                $mix = EnergyMix::calculateDailyMix($stored, $day, $now, $includeHours, $sourceGroups);
             }
         } catch (Exception $exception) {
             error_log('Energiemix: Historische Stromdaten konnten nicht gelesen werden (' . get_class($exception) . ').');
@@ -35,7 +43,7 @@ if ($day === null || $day > $today) {
     if ($mix === null) {
         try {
             $power = EnergyMix::fetchPublicPower($requested);
-            $mix = EnergyMix::calculateDailyMix($power, $day, $now, $includeHours);
+            $mix = EnergyMix::calculateDailyMix($power, $day, $now, $includeHours, $sourceGroups);
         } catch (Exception $exception) {
             error_log($exception->getMessage());
             http_response_code(502);

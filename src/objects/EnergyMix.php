@@ -4,6 +4,29 @@ declare(strict_types=1);
 
 final class EnergyMix
 {
+    private const GROUP_COLORS = [
+        'Fossile' => '#8e5840',
+        'Erneuerbare' => '#176e60',
+        'Wind' => '#08acbd',
+        'Kohle' => '#946756',
+        'Erdgas' => '#6a4ed8',
+        'Biomasse' => '#879f20',
+        'Solar' => '#d4a600',
+        'Kernenergie' => '#b3ad63',
+        'Sonstige' => '#959895',
+    ];
+
+    private static function indicatorDefinitions(): array
+    {
+        static $definitions;
+
+        return $definitions ??= json_decode(
+            file_get_contents(dirname(__DIR__, 2) . '/config/energy-indicators.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+    }
+
     private static function sources(): array
     {
         static $sources;
@@ -81,6 +104,7 @@ final class EnergyMix
         DateTimeImmutable $day,
         DateTimeImmutable $now,
         bool $includeHours = false,
+        ?array $sourceGroups = null,
     ): array
     {
         $minutes = self::intervalMinutes($power);
@@ -90,14 +114,24 @@ final class EnergyMix
         $cutoff = min($end, $now->getTimestamp());
         $totals = array_fill_keys(array_keys(self::sources()), 0.0);
         $observed = [];
+        $indicatorDefinitions = self::indicatorDefinitions();
+        $indicatorSamples = [];
         $hourTotals = [];
         $hourIntervals = [];
 
         foreach ($power['data'] as $record) {
             $timestamp = self::intervalStart($record)->getTimestamp();
             $intervalEnd = $timestamp + $interval;
-            if ($timestamp < $start || $intervalEnd > $cutoff || ($timestamp - $start) % $interval !== 0
-                || isset($observed[$timestamp])) {
+            if ($timestamp < $start || $intervalEnd > $cutoff || ($timestamp - $start) % $interval !== 0) {
+                continue;
+            }
+
+            foreach (array_intersect_key($record['values'], $indicatorDefinitions) as $series => $value) {
+                if (is_int($value) || is_float($value)) {
+                    $indicatorSamples[$series][$timestamp] ??= $value;
+                }
+            }
+            if (isset($observed[$timestamp])) {
                 continue;
             }
 
@@ -119,32 +153,103 @@ final class EnergyMix
             }
         }
 
-        $result = self::summarize($totals) + [
+        $indicatorStats = [];
+        foreach ($indicatorSamples as $series => $samples) {
+            $indicatorStats[$series] = [array_sum($samples), count($samples)];
+        }
+        $indicatorTotals = [];
+        self::mergeIndicatorStats($indicatorTotals, $indicatorStats, $minutes);
+
+        $result = self::summarize($totals, $sourceGroups) + [
             'intervals' => count($observed),
             'dayIntervals' => intdiv($end - $start, $interval),
             'until' => $observed === [] ? null : $day->setTimestamp(max($observed)),
+            'indicators' => self::summarizeIndicators($indicatorTotals),
         ];
         if ($includeHours) {
             $result['intervalMinutes'] = $minutes;
             $result['hours'] = [];
             foreach ($hourTotals as $hour => $totalsForHour) {
-                $result['hours'][$hour] = self::summarize($totalsForHour) + ['intervals' => $hourIntervals[$hour]];
+                $result['hours'][$hour] = self::summarize($totalsForHour, $sourceGroups) + ['intervals' => $hourIntervals[$hour]];
             }
         }
 
         return $result;
     }
 
-    public static function summarize(array $totals): array
+    public static function mergeIndicatorStats(array &$totals, array $dailyStats, int $intervalMinutes): void
     {
-        $sources = self::sources();
-        $totals = array_filter(array_intersect_key($totals, $sources), static fn (float $gwh): bool => $gwh > 0);
+        foreach (array_intersect_key($dailyStats, self::indicatorDefinitions()) as $series => [$sum, $count]) {
+            $totals[$series] ??= ['weightedSum' => 0.0, 'minutes' => 0, 'intervals' => 0];
+            $totals[$series]['weightedSum'] += $sum * $intervalMinutes;
+            $totals[$series]['minutes'] += $count * $intervalMinutes;
+            $totals[$series]['intervals'] += $count;
+        }
+    }
+
+    public static function summarizeIndicators(array $totals): array
+    {
+        $indicators = [];
+        foreach (self::indicatorDefinitions() as $series => [$label, $unit]) {
+            $count = $totals[$series]['intervals'] ?? 0;
+            $value = null;
+            if ($count > 0) {
+                $sum = $totals[$series]['weightedSum'];
+                $value = $unit === '%' ? $sum / $totals[$series]['minutes'] : $sum / 60 / 1000;
+                if ($series === 'hydro_pumped_storage_consumption') {
+                    $value = -$value;
+                }
+            }
+
+            $indicators[$series] = ['label' => $label, 'unit' => $unit, 'value' => $value, 'intervals' => $count];
+        }
+
+        return $indicators;
+    }
+
+    public static function positiveSourceTotals(array $totals): array
+    {
+        return array_filter(array_intersect_key($totals, self::sources()), static fn (float $gwh): bool => $gwh > 0);
+    }
+
+    public static function summarize(array $totals, ?array $sourceGroups = null): array
+    {
+        $sourceDefinitions = self::sources();
+        $sources = $sourceDefinitions;
+        $members = [];
+        $totals = self::positiveSourceTotals($totals);
+        if ($sourceGroups !== null) {
+            $groupTotals = [];
+            $groups = [];
+            foreach ($totals as $source => $gwh) {
+                $group = $sourceGroups[$source] ?? 'Sonstige';
+                $groupTotals[$group] = ($groupTotals[$group] ?? 0.0) + $gwh;
+                $groups[$group] ??= [$group, self::GROUP_COLORS[$group] ?? $sources[$source][1]];
+                $members[$group][$source] = $gwh;
+            }
+            $totals = $groupTotals;
+            $sources = $groups;
+        }
+
         arsort($totals, SORT_NUMERIC);
         $total = array_sum($totals);
         $shares = [];
         foreach ($totals as $source => $gwh) {
             [$label, $color] = $sources[$source];
-            $shares[] = ['label' => $label, 'color' => $color, 'gwh' => $gwh, 'percent' => $gwh / $total * 100];
+            $share = ['label' => $label, 'color' => $color, 'gwh' => $gwh, 'percent' => $gwh / $total * 100];
+            if (isset($members[$source])) {
+                arsort($members[$source], SORT_NUMERIC);
+                foreach ($members[$source] as $member => $quantity) {
+                    [$memberLabel, $memberColor] = $sourceDefinitions[$member];
+                    $share['members'][] = [
+                        'label' => $memberLabel,
+                        'color' => $memberColor,
+                        'gwh' => $quantity,
+                        'percent' => $quantity / $total * 100,
+                    ];
+                }
+            }
+            $shares[] = $share;
         }
 
         return ['shares' => $shares, 'total' => $total];

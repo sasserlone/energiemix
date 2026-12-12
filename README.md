@@ -24,9 +24,10 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    ```sh
    sudo mariadb energiemix < database/users.sql
    sudo mariadb energiemix < database/energy_source_date.sql
+   sudo mariadb energiemix < database/energy_source_group.sql
    ```
 
-   Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts` sowie SELECT und INSERT auf `energy_source_date` und `energy_source_day`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`.
+   Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_date` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -42,6 +43,12 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    ```
 
    Die Migration lässt sich fortsetzen und wiederholen. Sie übernimmt abgeschlossene Tage aus `historical_data`. Bei aktiviertem `local_infile` verwendet sie transaktionale Sammelimporte. Das bisherige Schema steht weiterhin in `database/historical_data.sql`.
+
+   Bei einem Upgrade mit bereits vorhandenen Tagessummen ergänzt nach dem Einspielen des aktualisierten Schemas dieser Befehl die Zusatzwerte aus den gespeicherten Messreihen:
+
+   ```sh
+   sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py backfill-indicators
+   ```
 
 6. Die Units unter `deploy/systemd/` installieren. Sie verwenden den Projektpfad `/var/www/energiemix.yokunto.de` und den Benutzer `www-data`. Bei einer abweichenden Installation die Pfade und den Benutzer entsprechend anpassen.
 
@@ -92,13 +99,19 @@ Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiem
 
 `energy_source_date` speichert je Messintervall und API-Reihe eine Zeile mit `id`, `date_time`, `energy_typ` und `power`. `date_time` bezeichnet den Intervallbeginn in UTC. `energy_typ` ist die Reihen-ID aus `/v2/public_power`. `power` enthält den Originalwert (für Erzeugungsreihen MW, für Anteilsreihen Prozent). Fehlende Messwerte bleiben SQL-NULL. Der Eindeutigkeitsschlüssel liegt auf Zeit und Reihen-ID.
 
-`energy_source_day` hält je Berliner Kalendertag die Intervalllänge und die Erzeugungssummen in GWh für die Diagramme. Der Job schreibt Messzeilen und Tagessummen atomar. Er übernimmt nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet. `historical_data` bleibt als Migrationsquelle erhalten.
+`energy_source_day` hält je Berliner Kalendertag die Intervalllänge, die Erzeugungssummen in GWh und Summen und Messwertzahlen der Zusatzreihen. Der Job schreibt Messzeilen und Tagessummen atomar. Er übernimmt nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet. `historical_data` bleibt als Migrationsquelle erhalten.
 
 Der Job läuft täglich um 03:15 Uhr in der Zeitzone Europe/Berlin. Er ergänzt fehlende abgeschlossene Tage seit dem letzten gespeicherten Datum und prüft zusätzlich die letzten sieben abgeschlossenen Tage. Bei leerer Datenbank beginnt er am 02.01.2015. Pro API-Aufruf verarbeitet er bis zu zwei Jahre. Bei HTTP 429 wartet er mindestens 60 Sekunden und berücksichtigt einen höheren `Retry-After`-Wert. Das Protokoll liegt unter `/var/lib/energiemix/import.log`.
 
 Der Tagesmix liest importierte Tage aus MariaDB. Der laufende Tag und fehlende historische Tage können weiterhin direkt bei der API angezeigt werden. Die Übernahme in die Datenbank erfolgt durch den Python-Job.
 
 Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balkenansicht summiert die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt. Beim Datumswechsel bleibt die gewählte Ansicht erhalten.
+
+Unter der Tagestorte stehen Netzlast, Residuallast, die Erneuerbaren-Anteile an Netzlast und Erzeugung, der Stromverbrauch der Pumpspeicher und der Saldo des grenzüberschreitenden Stromhandels. Die Leistungsreihen werden über die abgeschlossenen Intervalle in GWh summiert. Die Prozentreihen zeigen den arithmetischen Mittelwert der verfügbaren Intervalle. Der Pumpspeicherverbrauch wird mit umgekehrtem API-Vorzeichen als Verbrauch dargestellt. Beim Handelssaldo steht Plus für Nettoimport und Minus für Nettoexport.
+
+Für Torte und Stundenbalken des Tagesmixes ordnet `energy_source_group` jeder Erzeugungsreihe über `energy_source` einen Gruppennamen in `energy_typ` zu. Die Ansicht summiert Erzeugungsmengen je Gruppe und weist übrige Erzeugungsreihen als „Sonstige“ aus. Die mitgelieferten Zuordnungen ergänzen vorhandene Einträge beim Einspielen des Schemas. Die zusätzlichen Tageswerte bleiben eigene Kennzahlen.
+
+In den Tabellen neben der Torte lassen sich die Gruppen per Mausklick oder Tastatur aufklappen. Die eingerückten Reihen zeigen die GWh je Energieträger und dessen Anteil an der gesamten Erzeugung des gewählten Zeitraums.
 
 Die Stundenbalken öffnen standardmäßig in GWh (`view=bars&unit=gwh`). In der Prozentansicht (`view=bars&unit=percent`) steht ein voller Balken für die gesamte erfasste Erzeugung dieser Stunde. Bei unvollständigen Stunden beziehen sich die Anteile auf die verfügbaren Messwerte. Beim Datums- oder Diagrammwechsel bleibt die Einheit ausgewählt.
 
@@ -109,3 +122,5 @@ Der Jahresmix verwendet dieselbe Datenbank und beginnt mit dem laufenden Berline
 Im Monats- und Jahresmix zeigen die Balken standardmäßig GWh. Mit `unit=percent` werden die Anteile pro Balken auf die erfasste Erzeugung des jeweiligen Tages beziehungsweise Monats bezogen. Die gewählte Einheit bleibt beim Wechsel des Zeitraums oder der Diagrammansicht erhalten.
 
 Der Gesamtmix bestimmt den Gesamtzeitraum anhand des frühesten und neuesten Eintrags in `energy_source_day`. Unvollständige Jahre werden mit einem Stern markiert. Ihre Balken beruhen auf den gespeicherten Tagen. Die Prozentansicht verwendet die erfasste Erzeugung des jeweiligen Jahres als Bezugsgröße.
+
+Monats-, Jahres- und Gesamtmix verwenden dieselben Energieträgergruppen wie der Tagesmix. Unter der Torte stehen jeweils die sechs Zusatzwerte des gewählten Zeitraums. Energiemengen werden summiert. Erneuerbaren-Anteile werden über die verfügbaren Messintervalle gemittelt, gewichtet nach Intervalllänge. Die Auswertung nutzt die gespeicherten Tage in MariaDB.
