@@ -97,7 +97,12 @@ final class EnergyMix
         return $mix['shares'] !== [] && $mix['intervals'] === $mix['dayIntervals'];
     }
 
-    public static function calculateDailyMix(array $power, DateTimeImmutable $day, DateTimeImmutable $now): array
+    public static function calculateDailyMix(
+        array $power,
+        DateTimeImmutable $day,
+        DateTimeImmutable $now,
+        bool $includeHours = false,
+    ): array
     {
         $minutes = self::intervalMinutes($power);
         $interval = $minutes * 60;
@@ -106,6 +111,8 @@ final class EnergyMix
         $cutoff = min($end, $now->getTimestamp());
         $totals = array_fill_keys(array_keys(self::GENERATION_SOURCES), 0.0);
         $observed = [];
+        $hourTotals = [];
+        $hourIntervals = [];
 
         foreach ($power['data'] as $record) {
             $timestamp = self::intervalStart($record)->getTimestamp();
@@ -115,14 +122,42 @@ final class EnergyMix
                 continue;
             }
 
+            $hour = $includeHours ? $start + intdiv($timestamp - $start, 3600) * 3600 : null;
             foreach (array_intersect_key($record['values'], $totals) as $source => $mw) {
-                if (is_int($mw) || is_float($mw)) {
-                    $totals[$source] += $mw * $minutes / 60 / 1000;
-                    $observed[$timestamp] = $intervalEnd;
+                if (!is_int($mw) && !is_float($mw)) {
+                    continue;
                 }
+
+                $gwh = $mw * $minutes / 60 / 1000;
+                $totals[$source] += $gwh;
+                $observed[$timestamp] = $intervalEnd;
+                if ($hour !== null) {
+                    $hourTotals[$hour][$source] = ($hourTotals[$hour][$source] ?? 0.0) + $gwh;
+                }
+            }
+            if ($hour !== null && isset($observed[$timestamp])) {
+                $hourIntervals[$hour] = ($hourIntervals[$hour] ?? 0) + 1;
             }
         }
 
+        $result = self::summarize($totals) + [
+            'intervals' => count($observed),
+            'dayIntervals' => intdiv($end - $start, $interval),
+            'until' => $observed === [] ? null : $day->setTimestamp(max($observed)),
+        ];
+        if ($includeHours) {
+            $result['intervalMinutes'] = $minutes;
+            $result['hours'] = [];
+            foreach ($hourTotals as $hour => $totalsForHour) {
+                $result['hours'][$hour] = self::summarize($totalsForHour) + ['intervals' => $hourIntervals[$hour]];
+            }
+        }
+
+        return $result;
+    }
+
+    private static function summarize(array $totals): array
+    {
         $totals = array_filter($totals, static fn (float $gwh): bool => $gwh > 0);
         arsort($totals, SORT_NUMERIC);
         $total = array_sum($totals);
@@ -132,12 +167,6 @@ final class EnergyMix
             $shares[] = ['label' => $label, 'color' => $color, 'gwh' => $gwh, 'percent' => $gwh / $total * 100];
         }
 
-        return [
-            'shares' => $shares,
-            'total' => $total,
-            'intervals' => count($observed),
-            'dayIntervals' => intdiv($end - $start, $interval),
-            'until' => $observed === [] ? null : $day->setTimestamp(max($observed)),
-        ];
+        return ['shares' => $shares, 'total' => $total];
     }
 }

@@ -9,6 +9,8 @@ $now = new DateTimeImmutable('now', $berlin);
 $today = $now->setTime(0, 0);
 $requested = $_GET['date'] ?? $today->format('Y-m-d');
 $day = EnergyMix::parseDay($requested, $berlin);
+$chartView = ($_GET['view'] ?? null) === 'bars' ? 'bars' : 'pie';
+$includeHours = $chartView === 'bars';
 $mix = null;
 $error = null;
 
@@ -23,7 +25,7 @@ if ($day === null || $day > $today) {
             $history = new HistoricalData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
             $stored = $history->find($requested);
             if ($stored !== null) {
-                $mix = EnergyMix::calculateDailyMix($stored, $day, $now);
+                $mix = EnergyMix::calculateDailyMix($stored, $day, $now, $includeHours);
             }
         } catch (Exception $exception) {
             $history = null;
@@ -34,7 +36,7 @@ if ($day === null || $day > $today) {
     if ($mix === null) {
         try {
             $power = EnergyMix::fetchPublicPower($requested);
-            $mix = EnergyMix::calculateDailyMix($power, $day, $now);
+            $mix = EnergyMix::calculateDailyMix($power, $day, $now, $includeHours);
         } catch (Exception $exception) {
             error_log($exception->getMessage());
             http_response_code(502);
@@ -51,6 +53,7 @@ if ($day === null || $day > $today) {
 }
 
 $date = $day->format('Y-m-d');
+$hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
 ?>
 <header class="intro">
     <div>
@@ -60,6 +63,7 @@ $date = $day->format('Y-m-d');
 
     <form method="get" class="date-form">
         <input type="hidden" name="modul" value="tagesmix">
+        <input type="hidden" name="view" value="<?= $chartView ?>">
         <label for="day">Kalendertag</label>
         <div class="date-controls">
             <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
@@ -71,25 +75,35 @@ $date = $day->format('Y-m-d');
 
 <section class="panel" aria-labelledby="day-heading">
     <header class="panel-header">
-        <h2 id="day-heading"><time datetime="<?= View::e($date) ?>"><?= $day->format('d.m.Y') ?></time></h2>
-        <?php if ($mix !== null && $mix['intervals'] > 0): ?>
-            <p class="status">
-                <?php if ($mix['intervals'] < $mix['dayIntervals']): ?>
-                    <?= $mix['intervals'] ?> von <?= $mix['dayIntervals'] ?> Intervallen mit Erzeugungsdaten
-                    <?php if ($day == $today): ?>
-                        · Stand <?= $mix['until']->format('H:i') ?> Uhr
+        <div>
+            <h2 id="day-heading"><time datetime="<?= View::e($date) ?>"><?= $day->format('d.m.Y') ?></time></h2>
+            <?php if ($mix !== null && $mix['intervals'] > 0): ?>
+                <p class="status">
+                    <?php if ($mix['intervals'] < $mix['dayIntervals']): ?>
+                        <?= $mix['intervals'] ?> von <?= $mix['dayIntervals'] ?> Intervallen mit Erzeugungsdaten
+                        <?php if ($day == $today): ?>
+                            · Stand <?= $mix['until']->format('H:i') ?> Uhr
+                        <?php endif; ?>
+                    <?php else: ?>
+                        Daten für den ganzen Tag
                     <?php endif; ?>
-                <?php else: ?>
-                    Daten für den ganzen Tag
-                <?php endif; ?>
-            </p>
+                </p>
+            <?php endif; ?>
+        </div>
+        <?php if ($error === null && $hasChartData): ?>
+            <?php
+            $chartQuery = ['modul' => 'tagesmix', 'date' => $date];
+            require __DIR__ . '/mix-views.php';
+            ?>
         <?php endif; ?>
     </header>
 
     <?php if ($error !== null): ?>
         <p class="notice" role="alert"><?= View::e($error) ?></p>
-    <?php elseif (($mix['shares'] ?? []) === []): ?>
+    <?php elseif (!$hasChartData): ?>
         <p class="notice">Für diesen Tag liegen keine darstellbaren Erzeugungsdaten vor.</p>
+    <?php elseif ($includeHours): ?>
+        <?php require __DIR__ . '/day-bars.php'; ?>
     <?php else: ?>
         <?php require __DIR__ . '/mix-pie.php'; ?>
     <?php endif; ?>

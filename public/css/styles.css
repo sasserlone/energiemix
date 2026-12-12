@@ -318,8 +318,8 @@ tbody tr:last-child > * { border-bottom: 0; }
     text-decoration: none;
 }
 
-a.period-column:hover { background: #f0f5f2; }
-a.period-column:focus-visible { outline-offset: -2px; }
+:is(a, [role="img"]).period-column:hover { background: #f0f5f2; }
+.period-column:focus-visible { outline-offset: -2px; }
 a.period-column time { font-weight: 650; }
 .period-missing { color: var(--muted); }
 

@@ -38,7 +38,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
-| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliches Tortendiagramm mit Datumsauswahl, Energiemengen, Anteilen und Datenstand in der Zeitzone Europe/Berlin. |
+| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Umschaltung zwischen Tagestorte und gestapelten Stundenbalken. Die Balken zeigen GWh je Stunde und Energieträger. |
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Umschaltung zwischen gestapelten Tagesbalken und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. Beide Ansichten verwenden die Farben des Tagesmixes. |
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken und einer Jahrestorte. Die Balken zeigen GWh pro Monat und verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
@@ -58,6 +58,8 @@ Der Import beginnt beim jüngsten fehlenden Tag bis einschließlich gestern und 
 Für den Zweijahresabruf erhöht der Import das PHP-Speicherlimit bei Bedarf auf 384 MiB und setzt das cURL-Zeitlimit auf 45 Sekunden. Ein niedrigeres PHP-Speicherlimit muss sich zur Laufzeit für diesen Abruf anpassen lassen.
 
 Der Tagesmix liest vergangene Tage zuerst aus MariaDB. Fehlende Tage werden bei der API angefragt und bei vollständigen Daten gespeichert. Der laufende Tag kommt live von der API. Ist MariaDB vorübergehend nicht verfügbar, kann der Tagesmix vergangene Tage weiterhin direkt abrufen.
+
+Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balkenansicht summiert die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt. Beim Datumswechsel bleibt die gewählte Ansicht erhalten.
 
 Der Monatsmix liest den gewählten Kalendermonat ausschließlich aus `historical_data`. Beim Öffnen erscheint der laufende Monat als Balkendiagramm. Tage ohne gespeicherte Werte sind dort markiert. Jeder vorhandene Balken verlinkt auf den Tagesmix für dieses Datum. Die Tortenansicht summiert die GWh der gespeicherten Tage je Energieträger und berechnet die Anteile aus diesen Summen. Bei einem Monatswechsel bleibt die gewählte Ansicht erhalten. Weitere Monate lassen sich mit dem Importmodul ergänzen.
 

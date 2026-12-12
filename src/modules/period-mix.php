@@ -96,12 +96,10 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
             <?php endif; ?>
         </div>
         <?php if ($error === null && $columnMixes !== []): ?>
-            <nav class="period-views" aria-label="Diagrammansicht">
-                <?php foreach (['bars' => 'Balkendiagramm', 'pie' => 'Tortendiagramm'] as $view => $label): ?>
-                    <?php $query = http_build_query(['modul' => $modulKey, $period => $periodValue, 'view' => $view]); ?>
-                    <a href="?<?= View::e($query) ?>"<?= $view === $chartView ? ' aria-current="true"' : '' ?>><?= $label ?></a>
-                <?php endforeach; ?>
-            </nav>
+            <?php
+            $chartQuery = ['modul' => $modulKey, $period => $periodValue];
+            require __DIR__ . '/mix-views.php';
+            ?>
         <?php endif; ?>
     </header>
 
@@ -124,81 +122,47 @@ uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh'])
         ?>
     <?php else: ?>
         <?php
-        $maximum = max(array_column($columnMixes, 'total'));
-        $axisStep = max(100, (int) ceil($maximum / 4 / 100) * 100);
-        $axisMax = $axisStep * 4;
+        $bars = [];
+        $barNotes = [];
+        if (count($columnMixes) < $columns) {
+            $barNotes[] = 'Die grauen Striche markieren ' . ($isYear ? 'Monate' : 'Tage') . ' ohne gespeicherte Daten.';
+        }
         $hasPartialMonths = false;
+        for ($column = $selected; $column < $next; $column = $column->modify($columnInterval)) {
+            $key = $column->format($columnFormat);
+            $columnMix = $columnMixes[$key] ?? null;
+            $monthName = $monthNames[(int) $column->format('n') - 1];
+            $columnLabel = $isYear ? mb_substr($monthName, 0, 3, 'UTF-8') : $column->format('j');
+            $name = $isYear ? $monthName . ' ' . $periodValue : $column->format('d.m.Y');
+            $description = '';
+            if ($columnMix !== null) {
+                $description = $name . ': ' . View::decimal($columnMix['total']) . ' GWh.';
+                if ($isYear && $columnMix['days'] < (int) $column->format('t')) {
+                    $hasPartialMonths = true;
+                    $columnLabel .= '*';
+                    $description .= ' ' . $columnMix['days'] . ' von ' . $column->format('t') . ' Tagen mit Daten.';
+                }
+                $description .= $isYear ? ' Monatsmix öffnen' : ' Tagesmix öffnen';
+            }
+            $bars[] = [
+                'datetime' => $key,
+                'label' => $columnLabel,
+                'total' => $columnMix['total'] ?? null,
+                'shares' => $columnMix['shares'] ?? [],
+                'href' => '/?' . ($isYear ? 'modul=monatsmix&month=' : 'date=') . $key,
+                'description' => $description,
+            ];
+        }
+        if ($hasPartialMonths) {
+            $barNotes[] = '* Für diese Monate liegen nur für einen Teil der Tage Daten vor.';
+        }
+
+        $axisIncrement = 100;
+        $barUnit = $isYear ? 'Monat' : 'Tag';
+        $chartLabel = ($isYear ? 'Monatsbalken' : 'Tagesbalken') . ' für ' . $periodLabel;
+        $missingBarLabel = 'Keine gespeicherten Daten.';
+        require __DIR__ . '/mix-bars.php';
         ?>
-        <figure class="period-figure">
-            <div class="period-unit">GWh pro <?= $isYear ? 'Monat' : 'Tag' ?></div>
-            <div class="period-scroll" role="region"
-                aria-label="<?= $isYear ? 'Monatsbalken' : 'Tagesbalken' ?> für <?= View::e($periodLabel) ?>" tabindex="0">
-                <div class="period-plot<?= $isYear ? ' period-plot-year' : '' ?>" style="--columns: <?= $columns ?>">
-                    <div class="period-axis" aria-hidden="true">
-                        <?php for ($tick = 0; $tick <= 4; $tick++): ?>
-                            <span style="--offset: <?= $tick * 25 ?>%"><?= number_format($axisStep * $tick, 0, ',', '.') ?></span>
-                        <?php endfor; ?>
-                    </div>
-                    <ol class="period-bars" role="list">
-                        <?php for ($column = $selected; $column < $next; $column = $column->modify($columnInterval)): ?>
-                            <?php
-                            $key = $column->format($columnFormat);
-                            $columnMix = $columnMixes[$key] ?? null;
-                            $monthName = $monthNames[(int) $column->format('n') - 1];
-                            $columnLabel = $isYear ? mb_substr($monthName, 0, 3, 'UTF-8') : $column->format('j');
-                            ?>
-                            <li>
-                                <?php if ($columnMix === null): ?>
-                                    <div class="period-column period-missing">
-                                        <span class="period-bar" aria-hidden="true"><span class="period-marker"></span></span>
-                                        <time datetime="<?= $key ?>"><?= View::e($columnLabel) ?></time>
-                                        <span class="period-hidden">. Keine gespeicherten Daten.</span>
-                                    </div>
-                                <?php else: ?>
-                                    <?php
-                                    $name = $isYear ? $monthName . ' ' . $periodValue : $column->format('d.m.Y');
-                                    $description = $name . ': ' . View::decimal($columnMix['total']) . ' GWh.';
-                                    $partial = $isYear && $columnMix['days'] < (int) $column->format('t');
-                                    if ($partial) {
-                                        $hasPartialMonths = true;
-                                        $description .= ' ' . $columnMix['days'] . ' von ' . $column->format('t') . ' Tagen mit Daten.';
-                                    }
-                                    $description .= $isYear ? ' Monatsmix öffnen' : ' Tagesmix öffnen';
-                                    $url = '/?' . ($isYear ? 'modul=monatsmix&month=' : 'date=') . $key;
-                                    ?>
-                                    <a class="period-column" href="<?= View::e($url) ?>"
-                                        aria-label="<?= View::e($description) ?>" title="<?= View::e($description) ?>">
-                                        <span class="period-bar" aria-hidden="true">
-                                            <?php foreach ($sources as $label => $source): ?>
-                                                <?php if (isset($columnMix['shares'][$label])): ?>
-                                                    <?php $gwh = $columnMix['shares'][$label]; ?>
-                                                    <span class="period-segment" style="--tone: <?= $source['color'] ?>; --size: <?= sprintf('%.8F', $gwh / $axisMax * 100) ?>%"
-                                                        title="<?= View::e($label . ': ' . View::decimal($gwh) . ' GWh') ?>"></span>
-                                                <?php endif; ?>
-                                            <?php endforeach; ?>
-                                        </span>
-                                        <time datetime="<?= $key ?>"><?= View::e($columnLabel) ?><?= $partial ? '*' : '' ?></time>
-                                    </a>
-                                <?php endif; ?>
-                            </li>
-                        <?php endfor; ?>
-                    </ol>
-                </div>
-            </div>
-            <figcaption class="period-caption">
-                <ul class="period-legend" aria-label="Energieträger">
-                    <?php foreach ($sources as $label => $source): ?>
-                        <li><span class="swatch" aria-hidden="true" style="--tone: <?= $source['color'] ?>"></span><?= View::e($label) ?></li>
-                    <?php endforeach; ?>
-                </ul>
-                <?php if (count($columnMixes) < $columns): ?>
-                    <p class="status">Die grauen Striche markieren <?= $isYear ? 'Monate' : 'Tage' ?> ohne gespeicherte Daten.</p>
-                <?php endif; ?>
-                <?php if ($hasPartialMonths): ?>
-                    <p class="status">* Für diese Monate liegen nur für einen Teil der Tage Daten vor.</p>
-                <?php endif; ?>
-            </figcaption>
-        </figure>
     <?php endif; ?>
 </section>
 
