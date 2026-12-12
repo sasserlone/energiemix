@@ -1,6 +1,6 @@
 # Energiemix
 
-Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands im Tages-, Monats- und Jahresmix. Die Anwendung rechnet die Leistungswerte von Energy-Charts in GWh um und stellt Mengen und Anteile je Energieträger dar.
+Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands für einzelne Tage, Monate und Jahre sowie für die gesamte importierte Historie. Die Anwendung rechnet die Leistungswerte von Energy-Charts in GWh um und stellt Mengen und Anteile je Energieträger dar.
 
 ## Technik
 
@@ -41,6 +41,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Umschaltung zwischen Tagestorte und gestapelten Stundenbalken. Die Balken zeigen je Energieträger wahlweise GWh oder Prozentanteile an der jeweiligen Stunde. |
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit gestapelten Tagesbalken in GWh oder Prozent und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. |
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken in GWh oder Prozent und einer Jahrestorte. Die Balken verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
+| Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Gestapelte Jahresbalken in GWh oder Prozent verlinken auf den Jahresmix. Die Torte summiert die Erzeugung je Energieträger über die gesamte importierte Historie. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren starten und stoppen den rückwärts laufenden Import per Knopfdruck. Pro Minute wird ein Bereich von bis zu zwei Jahren abgerufen. Das Textfeld protokolliert die Ergebnisse und Wartepausen. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
@@ -68,3 +69,5 @@ Der Monatsmix liest den gewählten Kalendermonat ausschließlich aus `historical
 Der Jahresmix verwendet dieselbe Datenbank und beginnt mit dem laufenden Berliner Kalenderjahr. Beim Jahreswechsel bleibt die gewählte Diagrammansicht erhalten. Die Jahrestorte fasst die gespeicherten Tage zusammen. Die Monatsbalken unterscheiden vollständige Monate, unvollständige Monate und Monate ohne Daten. Bei unvollständigen Monaten entspricht der Balken der Summe der erfassten Tage.
 
 Im Monats- und Jahresmix zeigen die Balken standardmäßig GWh. Mit `unit=percent` werden die Anteile pro Balken auf die erfasste Erzeugung des jeweiligen Tages beziehungsweise Monats bezogen. Die gewählte Einheit bleibt beim Wechsel des Zeitraums oder der Diagrammansicht erhalten.
+
+Der Gesamtmix bestimmt den Gesamtzeitraum anhand des frühesten und neuesten Eintrags in `historical_data`. Er liest die Messwerte zeilenweise aus MariaDB. Unvollständige Jahre werden mit einem Stern markiert. Ihre Balken beruhen auf den gespeicherten Tagen. Die Prozentansicht verwendet die erfasste Erzeugung des jeweiligen Jahres als Bezugsgröße.

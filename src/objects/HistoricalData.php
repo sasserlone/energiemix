@@ -21,16 +21,32 @@ final class HistoricalData
         return $payload === false ? null : self::decodePayload($payload);
     }
 
+    public function dateBounds(): ?array
+    {
+        $bounds = $this->pdo->query('SELECT MIN(data_date) AS start_date, MAX(data_date) AS end_date FROM historical_data')
+            ->fetch(PDO::FETCH_ASSOC);
+
+        return $bounds['start_date'] === null ? null : $bounds;
+    }
+
     /** @return Generator<string, array> */
     public function findRange(string $start, string $endExclusive): Generator
     {
-        $query = $this->pdo->prepare(
-            'SELECT data_date, payload FROM historical_data WHERE data_date >= ? AND data_date < ? ORDER BY data_date'
-        );
-        $query->execute([$start, $endExclusive]);
-
-        while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
-            yield $row['data_date'] => self::decodePayload($row['payload']);
+        // Die vollständige Historie passt nicht in den PHP-Speicherpuffer.
+        $buffered = $this->pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+        $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+        $query = null;
+        try {
+            $query = $this->pdo->prepare(
+                'SELECT data_date, payload FROM historical_data WHERE data_date >= ? AND data_date < ? ORDER BY data_date'
+            );
+            $query->execute([$start, $endExclusive]);
+            while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
+                yield $row['data_date'] => self::decodePayload($row['payload']);
+            }
+        } finally {
+            $query?->closeCursor();
+            $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $buffered);
         }
     }
 

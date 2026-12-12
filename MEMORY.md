@@ -75,3 +75,9 @@
 
 - Die Tagesbalken im Monatsmix und die Monatsbalken im Jahresmix nutzen denselben Einheitenschalter wie die Stundenbalken. Die Standardansicht bleibt GWh. Prozentanteile beziehen sich jeweils auf die erfasste Erzeugung des einzelnen Balkens. Für Teilmonate werden die gespeicherten Tage als Bezugsgröße erläutert. Die Auswahl bleibt beim Wechsel des Zeitraums und der Diagrammansicht erhalten.
 - Das gemeinsame Template erzeugt Segmentbeschriftungen und zugängliche Prozentangaben für alle Balkenansichten. PHP-Syntax, HTTP-Routen, Auswahl und 100-Prozent-Summen anhand eines vollständigen Monats und Jahres geprüft. Einzelne Solar-Anteile und der Hinweis für einen Teilmonat wurden gegen gespeicherte Werte geprüft. Keine UI-Tests oder Testkonten.
+
+### Gesamtmix über alle importierten Jahre
+
+- Das öffentliche Modul `gesamtmix` verwendet dieselbe Diagrammvorlage wie Monats- und Jahresmix. Die Balken gruppieren die gespeicherten Tageswerte nach Jahr. Sie sind in GWh und Prozent verfügbar und verlinken auf das jeweilige Jahr. Die Gesamttorte summiert die Werte je Energieträger über die importierte Historie. Unvollständige und fehlende Jahre sind markiert.
+- `HistoricalData::dateBounds()` bestimmt den Zeitraum anhand der vorhandenen Einträge. `findRange()` liest die Messwerte ungepuffert und stellt beim Abschluss die vorherige PDO-Einstellung wieder her. Dadurch benötigt der Gesamtmix keine API-Aufrufe und hält nur die Jahressummen im Speicher.
+- PHP-Syntax, HTTP-Routen, zwölf Jahresbalken für 2015–2026, 100-Prozent-Summen, Gesamterzeugung und Solaranteil gegen MariaDB geprüft. Leere und lückenhafte Historien wurden in temporären Tabellen geprüft. Beim vollständigen Abruf ohne cURL wurden rund 2 MiB PHP-Spitze und 8,6 Sekunden gemessen. Keine UI-Tests oder Testkonten.

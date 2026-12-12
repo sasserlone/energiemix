@@ -9,6 +9,7 @@ final class Modules
         'tagesmix' => ['titel' => 'Strommix Deutschland'],
         'monatsmix' => ['titel' => 'Monatsmix Deutschland'],
         'jahresmix' => ['titel' => 'Jahresmix Deutschland'],
+        'gesamtmix' => ['titel' => 'Gesamtmix Deutschland'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],
         'userverwaltung' => ['titel' => 'Nutzerverwaltung', 'admin' => true],

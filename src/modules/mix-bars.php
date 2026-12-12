@@ -19,7 +19,7 @@ $axisLabel = $showPercent ? 'Anteil an der Erzeugung je ' . $barUnit : 'GWh pro 
         </nav>
     </div>
     <div class="period-scroll" role="region" aria-label="<?= View::e($chartLabel) ?>" tabindex="0">
-        <div class="period-plot<?= $barUnit === 'Monat' ? ' period-plot-year' : '' ?>" style="--columns: <?= count($bars) ?>">
+        <div class="period-plot<?= in_array($barUnit, ['Monat', 'Jahr'], true) ? ' period-plot-year' : '' ?>" style="--columns: <?= count($bars) ?>">
             <div class="period-axis" aria-hidden="true">
                 <?php for ($tick = 0; $tick <= 4; $tick++): ?>
                     <span style="--offset: <?= $tick * 25 ?>%"><?= number_format($axisStep * $tick, 0, ',', '.') ?><?= $showPercent ? '&nbsp;%' : '' ?></span>
