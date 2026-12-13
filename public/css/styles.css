@@ -527,3 +527,46 @@ a.period-column time { font-weight: 650; }
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+.pricemap-scale {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pricemap-gradient {
+    width: clamp(4rem, 15vw, 10rem);
+    height: 0.55rem;
+    border-radius: 0.25rem;
+    background: linear-gradient(90deg, #10694b, #ffe899, #c2303e);
+}
+
+.pricemap-gradient-uniform { background: #ffe899; }
+.pricemap-stage { background: #edf2ef; }
+.pricemap-canvas { height: clamp(25rem, 67vh, 49rem); }
+.pricemap-tiles { filter: saturate(0.35) brightness(1.055); }
+.pricemap-status { padding: 1rem clamp(0.85rem, 3vw, 2rem); color: var(--muted); }
+
+.pricemap-marker span {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 0.1rem 0.35rem;
+    border: 1px solid #fff;
+    border-radius: 0.3rem;
+    color: var(--ink);
+    background: #fffc;
+    box-shadow: 0 1px 3px #162b2333;
+    font-size: 0.75rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pricemap-values { padding: 0.85rem clamp(0.85rem, 3vw, 2rem); }
+.pricemap-values summary { cursor: pointer; font-weight: 650; }
+.pricemap-values table { margin-top: 0.65rem; }
+.pricemap-values small { color: var(--muted); font-weight: 400; }
+.pricemap-table-source { display: block; white-space: normal; }

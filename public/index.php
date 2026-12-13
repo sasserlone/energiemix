@@ -13,6 +13,11 @@ $moduleContent = ob_get_clean();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= View::e(Modules::titel($modulKey)) ?> · Energiemix</title>
     <link rel="stylesheet" href="<?= View::asset('css/styles.css') ?>">
+    <?php if ($modulKey === 'pricemap'): ?>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+        <script src="<?= View::asset('js/pricemap.js') ?>" defer></script>
+    <?php endif; ?>
 </head>
 <body>
     <header class="site-header">
@@ -23,6 +28,7 @@ $moduleContent = ob_get_clean();
                 <a href="/?modul=monatsmix" <?= $modulKey === 'monatsmix' ? 'aria-current="page"' : '' ?>>Monatsmix</a>
                 <a href="/?modul=jahresmix" <?= $modulKey === 'jahresmix' ? 'aria-current="page"' : '' ?>>Jahresmix</a>
                 <a href="/?modul=gesamtmix" <?= $modulKey === 'gesamtmix' ? 'aria-current="page"' : '' ?>>Gesamtmix</a>
+                <a href="/?modul=pricemap" <?= $modulKey === 'pricemap' ? 'aria-current="page"' : '' ?>>Preiskarte</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>
                     <a href="/?modul=backup" <?= $modulKey === 'backup' ? 'aria-current="page"' : '' ?>>Backup</a>

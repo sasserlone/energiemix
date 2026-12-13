@@ -4,7 +4,7 @@ Energiemix zeigt die öffentliche Nettostromerzeugung Deutschlands für einzelne
 
 ## Technik
 
-Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen, MariaDB sowie Apache mit HTTPS. Der Import läuft mit Python ab Version 3.11 und PyMySQL als systemd-Job. `public/` ist das Webroot. `public/index.php` enthält den Seitenrahmen. `public/modul.php` lädt die in `src/objects/Modules.php` registrierten Module aus `src/modules/`. Stylesheets liegen in `public/css/`.
+Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen, MariaDB sowie Apache mit HTTPS. Der Import läuft mit Python ab Version 3.11 und PyMySQL als systemd-Job. `public/` ist das Webroot. `public/index.php` enthält den Seitenrahmen. `public/modul.php` lädt die in `src/objects/Modules.php` registrierten Module aus `src/modules/`. Stylesheets liegen in `public/css/`. Die Strompreiskarte lädt Leaflet 1.9.4 und OpenStreetMap-Kartenkacheln im Browser. Die Gebotszonengrenzen liegen als lokale GeoJSON-Datei vor.
 
 ## Installation und Konfiguration
 
@@ -26,6 +26,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    sudo mariadb energiemix < database/energy_source_time.sql
    sudo mariadb energiemix < database/energy_source_group.sql
    sudo mariadb energiemix < database/energy_price.sql
+   sudo mariadb energiemix < database/energy_price_map.sql
    ```
 
    Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
@@ -33,6 +34,8 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    Bei einem Upgrade benennt `database/energy_source_time.sql` eine vorhandene `energy_source_date` direkt in `energy_source_time` um. Während des Upgrades Timer und Pfad-Unit des Imports anhalten und einen laufenden Import zuerst abschließen lassen. Nach dem Einspielen des Schemas SELECT und INSERT auf die umbenannte Tabelle vergeben. MariaDB überträgt tabellenbezogene Rechte bei der Umbenennung nicht. Die alten Rechte können anschließend entzogen und die Units wieder gestartet werden.
 
    Für den Preisimport benötigt das Dienstkonto SELECT, INSERT, UPDATE und DELETE auf `energy_price_time`. Auf `energy_price_day` und `energy_price_import` benötigt es SELECT, INSERT und UPDATE. Bei bestehenden Installationen das Preisschema und die Rechte vor dem ersten Lauf des aktualisierten Jobs einrichten.
+
+   Für die zusätzlichen Preise der Preiskarte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `energy_price_map_day`. Der bestehende Job aktualisiert die Tabelle. Für den gezielten Erstimport kann `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-pricemap` ausgeführt werden.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -76,6 +79,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Monatstorte und gestapelten Tageswerten als Balken oder Flächen. Die Tageswerte verlinken auf den Tagesmix. |
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit Jahrestorte und gestapelten Monatswerten als Balken oder Flächen. Die Monatswerte verlinken auf den Monatsmix. |
 | Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Die Jahressummen erscheinen als Balken oder Flächen und verlinken auf den Jahresmix. Die Torte summiert die Erzeugung über die gesamte importierte Historie. |
+| Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit farbigen Gebotszonen, Day-Ahead-Tagespreisen in €/MWh und Preistabelle für den gewählten Liefertag. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -115,6 +119,10 @@ Im selben Lauf lädt der Job Day-Ahead-Preise aus `/v2/price` für die im [Energ
 `energy_price_time` hält `id`, `date_time` (Intervallbeginn in UTC), `kurzel` und `price` (Originalwährung je MWh). Die Währung steht je Gebotszone als ISO-Kürzel in `energy_price_import.currency`, etwa EUR oder UAH. Die native Stunden- oder Viertelstundenauflösung und negative Preise bleiben erhalten. `energy_price_day` speichert je Lieferdatum in der von der API für die Gebotszone angegebenen Zeitzone den nach Intervalllänge gewichteten Tagespreis, Minimum, Maximum, Anzahl bepreister Intervalle und Anzahl bepreister Minuten. Fehlende Preise fließen nicht in die Mittelwerte ein. Ein unvollständiger API-Abruf überschreibt keinen Tag mit bereits größerer Abdeckung. Einzelwerte, Tagespreise und Fortschritt werden je Gebotszone in einer Transaktion geschrieben.
 
 Die Preise liegen intern in der Datenbank. Die API weist je Gebotszone die Nutzungsbedingungen aus. Für die offen lizenzierten Reihen sind Energy-Charts (Fraunhofer ISE) und Bundesnetzagentur | SMARD.de die Quellen. Für andere Gebotszonen erlaubt die API die private und interne Nutzung. [Energy-Charts API – Day-Ahead-Preise](https://api.energy-charts.info/#/prices%20v2/handler_v2_price_get)
+
+Die Preiskarte zeigt 48 geografische Gebotszonen. Der Liefertag wird über `date=JJJJ-MM-TT` gewählt. Standard ist der heutige Berliner Kalendertag. Für morgen erscheinen Werte, sobald sie importiert wurden. Die gemeinsame Gebotszone `DE-AT-LU` gilt bis einschließlich 30.09.2018. Für Mittel- und Süditalien gelten bis Ende 2020 die historischen Gebotszonengrenzen. Die Farbskala reicht vom niedrigsten bis zum höchsten verfügbaren Preis des Liefertages. Graue Flächen stehen für Gebotszonen ohne verfügbaren Preis in der jeweiligen Ansicht. Karte und Preistabelle nennen die Quelle je Wert. [Grenzdaten und Lizenzen](public/data/european-price-zones-LICENSE.txt)
+
+Die öffentliche Karte verwendet die offen lizenzierten Tagespreise aus `energy_price_day` und die getrennt gespeicherten Werte aus `energy_price_map_day`. Der Importjob berechnet für vier norwegische und drei schwedische Gebotszonen Tagesmittel in EUR aus vollständigen Preisintervallen von gestern bis morgen. Für weitere Märkte mit landesweiter Preiszone verwendet er die veröffentlichten nationalen Tagesmittel von Ember. Diese erscheinen gemäß dem jeweiligen Veröffentlichungsstand. Angemeldete Konten mit der Rolle `user` oder `admin` sehen zusätzlich die intern nutzbaren Preise in EUR aus `energy_price_day`. Diese Ansicht wird privat ausgeliefert und darf von Caches nicht gespeichert werden. [Hva koster strømmen?](https://www.hvakosterstrommen.no/strompris-api), [Elpriset just nu](https://www.elprisetjustnu.se/elpris-api), [Ember](https://ember-energy.org/data/european-wholesale-electricity-price-data/)
 
 ### Darstellung der Erzeugungsdaten
 

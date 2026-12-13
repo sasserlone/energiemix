@@ -10,6 +10,7 @@ final class Modules
         'monatsmix' => ['titel' => 'Monatsmix Deutschland'],
         'jahresmix' => ['titel' => 'Jahresmix Deutschland'],
         'gesamtmix' => ['titel' => 'Gesamtmix Deutschland'],
+        'pricemap' => ['titel' => 'Strompreiskarte'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],
         'backup' => ['titel' => 'Backup', 'admin' => true],

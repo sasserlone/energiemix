@@ -153,3 +153,22 @@
 - `price=1` blendet in den Balken- und Flächenansichten aller vier Module die Day-Ahead-Preise aus MariaDB auf einer eigenen rechten Achse in €/MWh ein. Der Preisfilter bleibt in den Links zum Einheiten-, Ansichts- und Zeitraumwechsel erhalten. Die Intervallbeschriftungen enthalten bei aktivierter Kurve die verfügbaren Preise.
 - Die Tagesansicht platziert die nativen Preisintervalle anhand der UTC-Zeit im Berliner Liefertag. Die übrigen Ansichten zeigen Tages-, Monats- und Jahresmittel und gewichten die gespeicherten Tagespreise nach bepreisten Minuten. Historische Daten verwenden `DE-AT-LU` bis einschließlich 30.09.2018, danach `DE-LU`. Negative Preise und Datenlücken werden dargestellt.
 - Geprüft wurden PHP-Syntax, HTTP-Ausgabe und Umschaltlinks aller vier Module, historische 24 Stundenpreise und 92/100 Viertelstundenpreise an den beiden Zeitumstellungstagen, der gewichtete Jahrespreis beim Gebotszonenwechsel 2018 sowie Liniensegmente bei Datenlücken. Keine UI-Tests oder Testkonten.
+
+### Strompreiskarte `pricemap`
+
+- Das öffentliche Modul zeigt Day-Ahead-Tagesmittel aus `energy_price_day` auf einer OpenStreetMap. Mit Leaflet 1.9.4 erhalten die Gebotszonen eine Farbskala von Grün über Gelb zu Rot, Preisbeschriftungen und anklickbare Details. Eine Preistabelle bietet die Werte auch ohne Kartenansicht.
+- Die SQL-Abfrage gibt ausschließlich die 16 von Energy-Charts unter CC BY 4.0 ausgewiesenen Gebotszonen in EUR aus. Pro Liefertag stehen maximal 15 aktuelle Zonen zur Verfügung. Bis 30.09.2018 verwendet die Karte für Deutschland, Luxemburg und Österreich die gemeinsame Gebotszone `DE-AT-LU`.
+- Lokale Gebotszonengrenzen stammen aus `entsoe-py` (`2de114ce6dba908dcf7e02179278371514ffcd9b`) und wurden als GeoJSON mit Mapshaper vereinfacht. Quellen und Lizenzen stehen in `public/data/european-price-zones-LICENSE.txt`.
+- Geprüft wurden PHP- und JavaScript-Syntax, HTTP-Routen und Datumsgrenzen, GeoJSON-Geometrien, historische Gebotszonen, die Begrenzung auf öffentlich lizenzierte Preise sowie vier Tageswerte für den 13.12.2026 gegen die Datenbank. Keine UI-Tests oder Testkonten.
+
+### Erweiterte Gebotszonendeckung der Preiskarte
+
+- Das GeoJSON deckt 48 aktuelle Gebotszonen ab. Die zusätzlichen Grenzen stammen aus `entsoe-py` und aus dem CC-BY-4.0-Gebotszonendatensatz von electricity-spot.com. Mittel- und Süditalien verwenden vor 2021 drei historische Polygone. Gebotszonen ohne verfügbaren Preis erscheinen grau.
+- `energy_price_map_day` speichert öffentlich nutzbare Tagespreise mit ihrer Quelle getrennt vom vorhandenen Energy-Charts-Import. Der tägliche Job ergänzt vier norwegische und drei schwedische Zonen aus Hva koster strømmen? und Elpriset just nu und weitere Länder mit nationalen Tagesmitteln von Ember. Nordic-Intervalle müssen den Liefertag lückenlos abdecken, auch an Tagen der Zeitumstellung. Ein Fehler im ergänzenden Import unterbricht den Energy-Charts-Preisimport nicht.
+- Der Erstlauf schrieb 56.925 ergänzende Tagespreise. Am 13.12.2026 sind 23 Gebotszonen öffentlich bepreist, am 12.12.2026 sind es 39. Angemeldete Administratoren haben zusätzlich eine private Ansicht mit bereits importierten Energy-Charts-Preisen in EUR. Am 13.12.2026 enthält sie 43 bepreiste Gebotszonen. Preise anderer Währungen werden auf der EUR-Skala ausgelassen.
+- Geprüft wurden PHP-, JavaScript- und Python-Syntax, HTTP-Ausgabe und Datumsgrenzen, historische GeoJSON-Varianten, Zugriffstrennung zwischen öffentlicher und interner Ansicht, Quellenangaben, norwegische und schwedische Referenzpreise sowie Mittelwerte mit 23 und 25 Stunden. Keine UI-Tests oder Testkonten.
+
+### Interne Preiskarte für Benutzerkonten
+
+- Verifizierte Sitzungen mit der Rolle `user` oder `admin` erhalten die interne Preiskarte mit den EUR-Tagespreisen aus `energy_price_day`. Gäste sehen die öffentlich nutzbaren Preisreihen. `Vary: Cookie` unterscheidet die HTTP-Varianten. Interne Antworten verwenden `Cache-Control: private, no-store`.
+- Geprüft wurden PHP-Syntax, die serverseitige Ausgabe für Gäste und beide Rollen gegen die Datenbank sowie die öffentliche HTTP-Ausgabe mit `Vary: Cookie`. Rollenangaben in der URL schalten die interne Ansicht nicht frei. Keine UI-Tests oder Testkonten.

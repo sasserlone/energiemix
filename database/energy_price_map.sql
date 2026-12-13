@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS energy_price_map_day (
+    data_date DATE NOT NULL,
+    kurzel VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    source ENUM('ember', 'norway', 'sweden') NOT NULL,
+    price DECIMAL(14,6) NOT NULL,
+    PRIMARY KEY (data_date, kurzel)
+) ENGINE=InnoDB;
