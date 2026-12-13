@@ -69,6 +69,8 @@ if ($hasRepeatedHour) {
 $axisIncrement = 5;
 $barUnit = 'Stunde';
 $barUnitQuery = ['modul' => 'tagesmix', 'date' => $day->format('Y-m-d'), 'view' => $chartView];
+$priceStart = $day;
+$priceEnd = $day->modify('+1 day');
 $chartLabel = 'Stundenwerte für ' . $day->format('d.m.Y');
 $missingBarLabel = 'Keine Messwerte.';
 require __DIR__ . '/mix-bars.php';

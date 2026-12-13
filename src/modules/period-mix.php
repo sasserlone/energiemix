@@ -18,6 +18,8 @@ $selected = $isAll ? $current
 $requestedView = $_GET['view'] ?? null;
 $chartView = in_array($requestedView, ['pie', 'area'], true) ? $requestedView : 'bars';
 $barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
+$showPrice = ($_GET['price'] ?? null) === '1';
+$priceQuery = $showPrice ? ['price' => '1'] : [];
 $columnMixes = [];
 $sourceGroups = null;
 $periodTotals = [];
@@ -37,7 +39,7 @@ if ($selected === null || $selected > $current) {
 $next = $selected->modify($isYear || $isAll ? '+1 year' : '+1 month');
 if ($error === null) {
     try {
-        $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+        $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
         $sourceGroups = $history->sourceGroups();
         if ($isAll && ($bounds = $history->dateBounds()) !== null) {
             $selected = new DateTimeImmutable(substr($bounds['start_date'], 0, 4) . '-01-01', $berlin);
@@ -100,6 +102,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
             <input type="hidden" name="modul" value="<?= View::e($modulKey) ?>">
             <input type="hidden" name="view" value="<?= $chartView ?>">
             <input type="hidden" name="unit" value="<?= $barMetric ?>">
+            <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
             <label for="<?= $period ?>"><?= $isYear ? 'Kalenderjahr' : 'Kalendermonat' ?></label>
             <div class="date-controls">
                 <?php if ($isYear): ?>
@@ -125,7 +128,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
         </div>
         <?php if ($error === null && $columnMixes !== []): ?>
             <?php
-            $chartQuery = $periodQuery + ['unit' => $barMetric];
+            $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery;
             require __DIR__ . '/mix-views.php';
             ?>
         <?php endif; ?>
@@ -184,7 +187,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
                 'total' => $columnMix['total'] ?? null,
                 'shares' => array_column($columnMix['shares'] ?? [], 'gwh', 'label'),
                 'href' => '/?' . ($isAll ? 'modul=jahresmix&year=' : ($isYear ? 'modul=monatsmix&month=' : 'date=')) . $key
-                    . ($chartView === 'area' ? '&view=area&unit=' . $barMetric : ''),
+                    . ($chartView === 'area' || $showPrice ? '&view=' . $chartView . '&unit=' . $barMetric : '')
+                    . ($showPrice ? '&price=1' : ''),
                 'description' => $description,
             ];
         }
@@ -197,6 +201,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
         $axisIncrement = 100;
         $barUnit = $isAll ? 'Jahr' : ($isYear ? 'Monat' : 'Tag');
         $barUnitQuery = $periodQuery + ['view' => $chartView];
+        $priceStart = $selected;
+        $priceEnd = $next;
         $chartLabel = ($isAll ? 'Jahreswerte' : ($isYear ? 'Monatswerte' : 'Tageswerte')) . ' für ' . $periodLabel;
         $missingBarLabel = 'Keine gespeicherten Daten.';
         require __DIR__ . '/mix-bars.php';

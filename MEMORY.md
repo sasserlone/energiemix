@@ -147,3 +147,9 @@
 - Der gemeinsame Ansichtsumschalter bietet für Tages-, Monats-, Jahres- und Gesamtmix `view=area` neben `view=bars` und `view=pie`. Die Flächen teilen sich Daten, Stapelreihenfolge und Skalierung mit den Balken. Zeiträume ohne Werte unterbrechen die Flächen. Ein einzelner vorhandener Wert füllt die Breite seines Intervalls.
 - Die Auswahl bleibt beim Wechsel von Zeitraum und Einheit erhalten. Verlinkte Intervalle führen in der Flächenansicht mit derselben Einheit zum feineren Zeitraum. Die Flächen werden aus Prozentkoordinaten als CSS-Polygone gerendert.
 - Geprüft wurden PHP-Syntax, gestapelte Flächenkoordinaten mit Datenlücke und Einzelintervall, HTTP-Ausgabe aller vier Module und Diagrammtypen, Einheitenlinks sowie der Tag mit doppelter 02-Uhr-Stunde. Keine UI-Tests oder Testkonten.
+
+### Einblendbare Day-Ahead-Preislinie in den Mixmodulen
+
+- `price=1` blendet in den Balken- und Flächenansichten aller vier Module die Day-Ahead-Preise aus MariaDB auf einer eigenen rechten Achse in €/MWh ein. Der Preisfilter bleibt in den Links zum Einheiten-, Ansichts- und Zeitraumwechsel erhalten. Die Intervallbeschriftungen enthalten bei aktivierter Kurve die verfügbaren Preise.
+- Die Tagesansicht platziert die nativen Preisintervalle anhand der UTC-Zeit im Berliner Liefertag. Die übrigen Ansichten zeigen Tages-, Monats- und Jahresmittel und gewichten die gespeicherten Tagespreise nach bepreisten Minuten. Historische Daten verwenden `DE-AT-LU` bis einschließlich 30.09.2018, danach `DE-LU`. Negative Preise und Datenlücken werden dargestellt.
+- Geprüft wurden PHP-Syntax, HTTP-Ausgabe und Umschaltlinks aller vier Module, historische 24 Stundenpreise und 92/100 Viertelstundenpreise an den beiden Zeitumstellungstagen, der gewichtete Jahrespreis beim Gebotszonenwechsel 2018 sowie Liniensegmente bei Datenlücken. Keine UI-Tests oder Testkonten.

@@ -12,6 +12,8 @@ $day = EnergyMix::parseDay($requested, $berlin);
 $requestedView = $_GET['view'] ?? null;
 $chartView = in_array($requestedView, ['bars', 'area'], true) ? $requestedView : 'pie';
 $barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
+$showPrice = ($_GET['price'] ?? null) === '1';
+$priceQuery = $showPrice ? ['price' => '1'] : [];
 $includeHours = $chartView !== 'pie';
 $mix = null;
 $error = null;
@@ -24,7 +26,7 @@ if ($day === null || $day > $today) {
     $history = null;
     $sourceGroups = null;
     try {
-        $history = new EnergySourceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
+        $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
         $sourceGroups = $history->sourceGroups();
     } catch (Exception $exception) {
         error_log('Energiemix: Energieträgergruppen konnten nicht gelesen werden (' . get_class($exception) . ').');
@@ -66,6 +68,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         <input type="hidden" name="modul" value="tagesmix">
         <input type="hidden" name="view" value="<?= $chartView ?>">
         <input type="hidden" name="unit" value="<?= $barMetric ?>">
+        <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
         <label for="day">Kalendertag</label>
         <div class="date-controls">
             <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
@@ -94,7 +97,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         </div>
         <?php if ($error === null && $hasChartData): ?>
             <?php
-            $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric];
+            $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric] + $priceQuery;
             require __DIR__ . '/mix-views.php';
             ?>
         <?php endif; ?>

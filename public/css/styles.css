@@ -326,6 +326,26 @@ tbody tr:last-child > * { border-bottom: 0; }
     gap: 0.5rem 1rem;
 }
 
+.period-chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.period-price-toggle {
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    color: var(--green);
+    background: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.period-price-toggle:hover { background: #e8eee8; }
+
 .period-unit {
     color: var(--muted);
     font-size: 0.875rem;
@@ -339,17 +359,25 @@ tbody tr:last-child > * { border-bottom: 0; }
 
 .period-plot {
     --plot-height: clamp(14rem, 34vw, 23rem);
+    --price-tone: #a71939;
+    --axes-width: 3.2rem;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: 0.65rem;
-    min-width: calc(3.2rem + var(--columns) * var(--column-width, 1.65rem));
+    min-width: calc(var(--axes-width) + var(--columns) * var(--column-width, 1.65rem));
 }
 
 .period-plot-year { --column-width: 2.15rem; }
 .period-plot-year .period-axis { min-width: 3.3rem; }
 
+.period-plot-priced {
+    --axes-width: 7.15rem;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+
 .period-axis {
     position: relative;
+    grid-area: 1 / 1;
     min-width: 2.7rem;
     height: var(--plot-height);
     color: var(--muted);
@@ -363,6 +391,33 @@ tbody tr:last-child > * { border-bottom: 0; }
     inset-inline-end: 0;
     transform: translateY(50%);
 }
+
+.period-price-axis {
+    grid-area: 1 / 3;
+    color: var(--price-tone);
+}
+
+.period-price-axis span { inset-inline: 0 auto; }
+
+.period-price-line {
+    grid-area: 1 / 2;
+    z-index: 1;
+    width: 100%;
+    height: var(--plot-height);
+    overflow: visible;
+    pointer-events: none;
+}
+
+.period-price-line path {
+    fill: none;
+    stroke: var(--price-tone);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.period-price-line .period-price-halo { stroke: #fff; stroke-width: 4; }
 
 .period-bars {
     position: relative;
@@ -453,6 +508,15 @@ a.period-column time { font-weight: 650; }
     padding: 0;
     font-size: 0.875rem;
     list-style: none;
+}
+
+.period-price-swatch {
+    display: inline-block;
+    width: 1rem;
+    height: 2px;
+    margin-inline-end: 0.35rem;
+    vertical-align: middle;
+    background: #a71939;
 }
 
 .period-hidden {
