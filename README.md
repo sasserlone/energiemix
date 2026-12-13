@@ -25,11 +25,14 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    sudo mariadb energiemix < database/users.sql
    sudo mariadb energiemix < database/energy_source_time.sql
    sudo mariadb energiemix < database/energy_source_group.sql
+   sudo mariadb energiemix < database/energy_price.sql
    ```
 
    Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
 
    Bei einem Upgrade benennt `database/energy_source_time.sql` eine vorhandene `energy_source_date` direkt in `energy_source_time` um. Während des Upgrades Timer und Pfad-Unit des Imports anhalten und einen laufenden Import zuerst abschließen lassen. Nach dem Einspielen des Schemas SELECT und INSERT auf die umbenannte Tabelle vergeben. MariaDB überträgt tabellenbezogene Rechte bei der Umbenennung nicht. Die alten Rechte können anschließend entzogen und die Units wieder gestartet werden.
+
+   Für den Preisimport benötigt das Dienstkonto SELECT, INSERT, UPDATE und DELETE auf `energy_price_time`. Auf `energy_price_day` und `energy_price_import` benötigt es SELECT, INSERT und UPDATE. Bei bestehenden Installationen das Preisschema und die Rechte vor dem ersten Lauf des aktualisierten Jobs einrichten.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -74,7 +77,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken in GWh oder Prozent und einer Jahrestorte. Die Balken verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
 | Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Gestapelte Jahresbalken in GWh oder Prozent verlinken auf den Jahresmix. Die Torte summiert die Erzeugung je Energieträger über die gesamte importierte Historie. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
-| Import | `/?modul=import` | Administratoren können einen Lauf des täglichen Python-Jobs anfordern. Das Textfeld zeigt das Serverprotokoll. |
+| Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
 | Nutzerverwaltung | `/?modul=userverwaltung` | Administratoren sehen die Konten, legen weitere Konten an und bearbeiten E-Mail-Adresse, Passwort und Rolle. |
 
@@ -104,6 +107,16 @@ Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiem
 `energy_source_day` hält je Berliner Kalendertag die Intervalllänge, die Erzeugungssummen in GWh und Summen und Messwertzahlen der Zusatzreihen. Der Job schreibt Messzeilen und Tagessummen atomar. Er übernimmt nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet. `historical_data` bleibt als Migrationsquelle erhalten.
 
 Der Job läuft täglich um 03:15 Uhr in der Zeitzone Europe/Berlin. Er ergänzt fehlende abgeschlossene Tage seit dem letzten gespeicherten Datum und prüft zusätzlich die letzten sieben abgeschlossenen Tage. Bei leerer Datenbank beginnt er am 02.01.2015. Pro API-Aufruf verarbeitet er bis zu zwei Jahre. Bei HTTP 429 wartet er mindestens 60 Sekunden und berücksichtigt einen höheren `Retry-After`-Wert. Das Protokoll liegt unter `/var/lib/energiemix/import.log`.
+
+### Börsenstrompreise
+
+Im selben Lauf lädt der Job Day-Ahead-Preise aus `/v2/price` für die im [Energy-Charts-Katalog](https://api.energy-charts.info/openapi.json) aufgeführten Gebotszonen. `kurzel` enthält die Gebotszone, etwa `DE-LU`, `DE-AT-LU` oder `DK1`. Der erste Suchzeitraum beginnt am 01.01.2000. Gespeichert werden die tatsächlich vorhandenen Preise. Folgeläufe holen versäumte Tage auf und aktualisieren das Zeitfenster von sechs Tagen vor heute bis einschließlich morgen, soweit die Preise vorliegen. Der Preisimport wartet zwischen Anfragen mindestens 31 Sekunden. `energy_price_import` hält den zuletzt erfolgreich geprüften Zeitraum je Gebotszone fest, damit ein abgebrochener Erstimport beim nächsten Lauf fortgesetzt werden kann.
+
+`energy_price_time` hält `id`, `date_time` (Intervallbeginn in UTC), `kurzel` und `price` (Originalwährung je MWh). Die Währung steht je Gebotszone als ISO-Kürzel in `energy_price_import.currency`, etwa EUR oder UAH. Die native Stunden- oder Viertelstundenauflösung und negative Preise bleiben erhalten. `energy_price_day` speichert je Lieferdatum in der von der API für die Gebotszone angegebenen Zeitzone den nach Intervalllänge gewichteten Tagespreis, Minimum, Maximum, Anzahl bepreister Intervalle und Anzahl bepreister Minuten. Fehlende Preise fließen nicht in die Mittelwerte ein. Ein unvollständiger API-Abruf überschreibt keinen Tag mit bereits größerer Abdeckung. Einzelwerte, Tagespreise und Fortschritt werden je Gebotszone in einer Transaktion geschrieben.
+
+Die Preise liegen intern in der Datenbank. Die API weist je Gebotszone die Nutzungsbedingungen aus. Für die offen lizenzierten Reihen sind Energy-Charts (Fraunhofer ISE) und Bundesnetzagentur | SMARD.de die Quellen. Für andere Gebotszonen erlaubt die API die private und interne Nutzung. [Energy-Charts API – Day-Ahead-Preise](https://api.energy-charts.info/#/prices%20v2/handler_v2_price_get)
+
+### Darstellung der Erzeugungsdaten
 
 Der Tagesmix liest importierte Tage aus MariaDB. Der laufende Tag und fehlende historische Tage können weiterhin direkt bei der API angezeigt werden. Die Übernahme in die Datenbank erfolgt durch den Python-Job.
 

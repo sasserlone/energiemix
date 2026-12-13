@@ -20,6 +20,7 @@ from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
 import pymysql
+from energy_price_import import sync_prices
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -226,8 +227,14 @@ def retry_seconds(value):
 
 
 def fetch_block(start, end):
-    url = f"{API}?{urlencode({'country': 'de', 'start': start.isoformat(), 'end': end.isoformat()})}"
+    return fetch_json(API, {'country': 'de', 'start': start.isoformat(), 'end': end.isoformat()})
+
+
+def fetch_json(endpoint, params=None, *, before_request=None):
+    url = f"{endpoint}?{urlencode(params)}" if params else endpoint
     while True:
+        if before_request is not None:
+            before_request()
         try:
             with urlopen(url, timeout=60) as response:
                 return json.load(response)
@@ -239,7 +246,7 @@ def fetch_block(start, end):
                 raise
             delay = retry_seconds(error.headers.get("Retry-After"))
             error.close()
-            logging.warning("HTTP 429 für %s bis %s. Neuer Versuch in %d Sekunden.", start, end, delay)
+            logging.warning("HTTP 429 für %s %s. Neuer Versuch in %d Sekunden.", endpoint, params or '', delay)
             time.sleep(delay)
 
 
@@ -311,6 +318,7 @@ def main():
             if command == "sync":
                 (STATE_DIR / "import.request").unlink(missing_ok=True)
                 sync(connection)
+                sync_prices(connection, fetch_json)
             elif command == "migrate":
                 migrate(connection)
             else:
