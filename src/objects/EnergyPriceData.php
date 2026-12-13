@@ -5,6 +5,7 @@ declare(strict_types=1);
 final class EnergyPriceData
 {
     public const ZONE_CHANGE = '2018-10-01';
+    public const MAP_SLOT_SECONDS = 900;
     public const PUBLIC_ZONES = [
         'AT' => 'Österreich', 'BE' => 'Belgien', 'CH' => 'Schweiz', 'CZ' => 'Tschechien',
         'DE-LU' => 'Deutschland und Luxemburg', 'DE-AT-LU' => 'Deutschland, Österreich und Luxemburg',
@@ -44,6 +45,94 @@ final class EnergyPriceData
             $prices[$row['kurzel']] = ['price' => (float) $row['price'], 'source' => $row['source']];
         }
         return $prices;
+    }
+
+    /** @return array<string, array{source: string, prices: array<int, float>}> */
+    public function mapIntervalPrices(DateTimeImmutable $day, array $zones, bool $internal): array
+    {
+        if (!$internal) {
+            $zones = array_values(array_intersect($zones, array_keys(self::PUBLIC_ZONES)));
+        }
+        if ($zones === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($zones), '?'));
+        $utc = new DateTimeZone('UTC');
+        $end = $day->modify('+1 day');
+        $query = $this->pdo->prepare(
+            "SELECT t.kurzel, t.date_time, t.price, d.priced_minutes, d.interval_count
+             FROM energy_price_time t
+             JOIN energy_price_import i ON i.kurzel = t.kurzel AND i.currency = 'EUR'
+             LEFT JOIN energy_price_day d ON d.kurzel = t.kurzel AND d.data_date = ?
+             WHERE t.date_time >= ? AND t.date_time < ? AND t.kurzel IN ($placeholders)
+             ORDER BY t.kurzel, t.date_time"
+        );
+        $query->execute([
+            $day->format('Y-m-d'), $day->setTimezone($utc)->modify('-1 hour')->format('Y-m-d H:i:s'),
+            $end->setTimezone($utc)->format('Y-m-d H:i:s'), ...$zones,
+        ]);
+        $intervals = [];
+        $lengths = [];
+        foreach ($query as $row) {
+            $zone = $row['kurzel'];
+            $stamp = new DateTimeImmutable($row['date_time'], $utc);
+            $intervals[$zone][$stamp->getTimestamp()] = (float) $row['price'];
+            $lengths[$zone] = $row['interval_count'] ? (int) round($row['priced_minutes'] * 60 / $row['interval_count']) : 0;
+        }
+
+        $series = [];
+        $intervalLengths = [900, 1800, 3600];
+        foreach ($intervals as $zone => $prices) {
+            $stamps = array_keys($prices);
+            $length = $lengths[$zone];
+            if (!in_array($length, $intervalLengths, true)) {
+                $gaps = array_map(static fn (int $a, int $b): int => $b - $a, array_slice($stamps, 0, -1), array_slice($stamps, 1));
+                $counts = array_count_values(array_intersect($gaps, $intervalLengths));
+                arsort($counts);
+                $length = array_key_first($counts) ?? self::MAP_SLOT_SECONDS;
+            }
+            $slots = [];
+            foreach ($stamps as $index => $stamp) {
+                $until = min($stamp + $length, $stamps[$index + 1] ?? PHP_INT_MAX);
+                self::fillMapSlots($slots, $day->getTimestamp(), $end->getTimestamp(), $stamp, $until, $prices[$stamp]);
+            }
+            if ($slots !== []) {
+                $series[$zone] = ['source' => isset(self::PUBLIC_ZONES[$zone]) ? 'smard' : 'internal', 'prices' => $slots];
+            }
+        }
+        return $series;
+    }
+
+    /** @return array<string, array{source: string, prices: array<int, float>}> */
+    public function supplementalMapIntervals(DateTimeImmutable $day): array
+    {
+        $utc = new DateTimeZone('UTC');
+        $end = $day->modify('+1 day');
+        $query = $this->pdo->prepare(
+            'SELECT kurzel, date_time, end_time, price, source FROM energy_price_map_time
+             WHERE date_time >= ? AND date_time < ? ORDER BY kurzel, date_time'
+        );
+        $query->execute([
+            $day->setTimezone($utc)->modify('-1 hour')->format('Y-m-d H:i:s'), $end->setTimezone($utc)->format('Y-m-d H:i:s'),
+        ]);
+        $series = [];
+        foreach ($query as $row) {
+            $from = new DateTimeImmutable($row['date_time'], $utc);
+            $until = new DateTimeImmutable($row['end_time'], $utc);
+            $zone = $row['kurzel'];
+            $series[$zone] ??= ['source' => $row['source'], 'prices' => []];
+            self::fillMapSlots($series[$zone]['prices'], $day->getTimestamp(), $end->getTimestamp(),
+                $from->getTimestamp(), $until->getTimestamp(), (float) $row['price']);
+        }
+        return array_filter($series, static fn (array $zone): bool => $zone['prices'] !== []);
+    }
+
+    private static function fillMapSlots(array &$slots, int $dayStart, int $dayEnd, int $from, int $until, float $price): void
+    {
+        $slot = max(0, (int) ceil(($from - $dayStart) / self::MAP_SLOT_SECONDS));
+        for ($time = $dayStart + $slot * self::MAP_SLOT_SECONDS; $time < min($until, $dayEnd); $time += self::MAP_SLOT_SECONDS) {
+            $slots[$slot++] = $price;
+        }
     }
 
     /** @return array{interval: int, prices: array<int, float>} */

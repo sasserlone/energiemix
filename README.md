@@ -35,7 +35,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
    Für den Preisimport benötigt das Dienstkonto SELECT, INSERT, UPDATE und DELETE auf `energy_price_time`. Auf `energy_price_day` und `energy_price_import` benötigt es SELECT, INSERT und UPDATE. Bei bestehenden Installationen das Preisschema und die Rechte vor dem ersten Lauf des aktualisierten Jobs einrichten.
 
-   Für die zusätzlichen Preise der Preiskarte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `energy_price_map_day`. Der bestehende Job aktualisiert die Tabelle. Für den gezielten Erstimport kann `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-pricemap` ausgeführt werden.
+   Für die zusätzlichen Preise der Preiskarte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `energy_price_map_day` sowie SELECT, INSERT und DELETE auf `energy_price_map_time`. Der bestehende Job aktualisiert die Tabellen. Für den gezielten Erstimport kann `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-pricemap` ausgeführt werden.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -79,7 +79,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 | Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Monatstorte und gestapelten Tageswerten als Balken oder Flächen. Die Tageswerte verlinken auf den Tagesmix. |
 | Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit Jahrestorte und gestapelten Monatswerten als Balken oder Flächen. Die Monatswerte verlinken auf den Monatsmix. |
 | Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Die Jahressummen erscheinen als Balken oder Flächen und verlinken auf den Jahresmix. Die Torte summiert die Erzeugung über die gesamte importierte Historie. |
-| Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit farbigen Gebotszonen, Day-Ahead-Tagespreisen in €/MWh und Preistabelle für den gewählten Liefertag. |
+| Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit Day-Ahead-Tagesmitteln, Zeitregler und Preistabelle in €/MWh für den gewählten Liefertag. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -123,6 +123,8 @@ Die Preise liegen intern in der Datenbank. Die API weist je Gebotszone die Nutzu
 Die Preiskarte zeigt 48 geografische Gebotszonen. Der Liefertag wird über `date=JJJJ-MM-TT` gewählt. Standard ist der heutige Berliner Kalendertag. Für morgen erscheinen Werte, sobald sie importiert wurden. Die gemeinsame Gebotszone `DE-AT-LU` gilt bis einschließlich 30.09.2018. Für Mittel- und Süditalien gelten bis Ende 2020 die historischen Gebotszonengrenzen. Die Farbskala reicht vom niedrigsten bis zum höchsten verfügbaren Preis des Liefertages. Graue Flächen stehen für Gebotszonen ohne verfügbaren Preis in der jeweiligen Ansicht. Karte und Preistabelle nennen die Quelle je Wert. [Grenzdaten und Lizenzen](public/data/european-price-zones-LICENSE.txt)
 
 Die öffentliche Karte verwendet die offen lizenzierten Tagespreise aus `energy_price_day` und die getrennt gespeicherten Werte aus `energy_price_map_day`. Der Importjob berechnet für vier norwegische und drei schwedische Gebotszonen Tagesmittel in EUR aus vollständigen Preisintervallen von gestern bis morgen. Für weitere Märkte mit landesweiter Preiszone verwendet er die veröffentlichten nationalen Tagesmittel von Ember. Diese erscheinen gemäß dem jeweiligen Veröffentlichungsstand. Angemeldete Konten mit der Rolle `user` oder `admin` sehen zusätzlich die intern nutzbaren Preise in EUR aus `energy_price_day`. Diese Ansicht wird privat ausgeliefert und darf von Caches nicht gespeichert werden. [Hva koster strømmen?](https://www.hvakosterstrommen.no/strompris-api), [Elpriset just nu](https://www.elprisetjustnu.se/elpris-api), [Ember](https://ember-energy.org/data/european-wholesale-electricity-price-data/)
+
+Der Zeitregler wechselt in Viertelstundenschritten durch den gewählten Berliner Liefertag. Karte und Preistabelle verwenden dabei die geltenden Intervalle aus `energy_price_time` sowie die ergänzenden norwegischen und schwedischen Intervalle aus `energy_price_map_time`. Historische Stundenpreise gelten für die gesamte Stunde. Die Farbskala der Uhrzeitansicht bleibt beim Verschieben konstant. Die beiden 02-Uhr-Stunden im Herbst sind durch MESZ und MEZ unterscheidbar. Zonen mit reinen Tagesmitteln oder fehlenden Intervallpreisen bleiben in der Uhrzeitansicht grau. Über „Tagesmittel“ lässt sich zur Übersicht des ganzen Tages zurückkehren. Die Zugriffsregeln für öffentliche und interne Preise gelten für beide Ansichten.
 
 ### Darstellung der Erzeugungsdaten
 

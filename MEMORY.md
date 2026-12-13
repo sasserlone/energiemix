@@ -172,3 +172,9 @@
 
 - Verifizierte Sitzungen mit der Rolle `user` oder `admin` erhalten die interne Preiskarte mit den EUR-Tagespreisen aus `energy_price_day`. Gäste sehen die öffentlich nutzbaren Preisreihen. `Vary: Cookie` unterscheidet die HTTP-Varianten. Interne Antworten verwenden `Cache-Control: private, no-store`.
 - Geprüft wurden PHP-Syntax, die serverseitige Ausgabe für Gäste und beide Rollen gegen die Datenbank sowie die öffentliche HTTP-Ausgabe mit `Vary: Cookie`. Rollenangaben in der URL schalten die interne Ansicht nicht frei. Keine UI-Tests oder Testkonten.
+
+### Zeitregler der Preiskarte
+
+- Die Karte lädt die für die aktuelle Rolle zulässigen Preise eines Berliner Liefertags einmalig und wechselt lokal zwischen Tagesmittel und einzelnen Uhrzeiten. Der Regler schaltet in Viertelstundenschritten. Native Stundenpreise bleiben für ihre tatsächliche Laufzeit gültig. Fehlende Intervalle bleiben grau. Die Farbskala der Uhrzeitansicht ist über den Liefertag konstant.
+- `energy_price_map_time` speichert die ergänzenden norwegischen und schwedischen Originalintervalle mit UTC-Beginn und -Ende. Der bestehende Importjob aktualisiert sie gemeinsam mit den Tagesmitteln. Der erste Lauf hat 1.152 Intervalle gespeichert. Ember-Tageswerte erscheinen weiterhin in der Tagesmittelansicht.
+- Geprüft wurden PHP-, JavaScript- und Python-Syntax, die öffentliche HTTP-Ausgabe und der serverseitige Preisabgleich gegen MariaDB, historische Stundenpreise, Datenlücken und die Zeitumstellung mit 92 und 100 Viertelstunden. Rollen `user` und `admin` erhalten dieselben internen Intervalle. Keine UI-Tests oder Testkonten.

@@ -33,12 +33,12 @@ def ember_prices():
         ]
 
 
-def nordic_average(intervals, day):
+def nordic_intervals(records, day):
     start = datetime.combine(day, time.min, BERLIN).astimezone(UTC)
     end = datetime.combine(day + ONE_DAY, time.min, BERLIN).astimezone(UTC)
     cursor = start
-    weighted = []
-    for row in intervals:
+    intervals = []
+    for row in records:
         left = datetime.fromisoformat(row["time_start"])
         right = datetime.fromisoformat(row["time_end"])
         if left.tzinfo is None or right.tzinfo is None:
@@ -46,13 +46,17 @@ def nordic_average(intervals, day):
         left, right = left.astimezone(UTC), right.astimezone(UTC)
         if left != cursor or not left < right <= end:
             return None
-        weighted.append(float(row["EUR_per_kWh"]) * (right - left).total_seconds())
+        value = float(row["EUR_per_kWh"]) * 1000
+        if not math.isfinite(value):
+            return None
+        intervals.append((left.replace(tzinfo=None), right.replace(tzinfo=None), value))
         cursor = right
-    return math.fsum(weighted) * 1000 / (end - start).total_seconds() if cursor == end else None
+    return intervals if cursor == end else None
 
 
 def sync_price_map(connection):
     batches = []
+    series = []
     try:
         batches.extend(ember_prices())
     except (OSError, KeyError, ValueError) as error:
@@ -66,9 +70,12 @@ def sync_price_map(connection):
         for day in (today - ONE_DAY, today, today + ONE_DAY):
             try:
                 with open_data(f"https://{NORDIC[source]}/api/v1/prices/{day:%Y/%m-%d}_{zone}.json") as response:
-                    average = nordic_average(json.load(response), day)
-                if average is not None and math.isfinite(average):
+                    intervals = nordic_intervals(json.load(response), day)
+                if intervals:
+                    seconds = (intervals[-1][1] - intervals[0][0]).total_seconds()
+                    average = math.fsum(value * (right - left).total_seconds() for left, right, value in intervals) / seconds
                     batches.append((day, zone, source, average))
+                    series.append((zone, source, intervals))
             except HTTPError as error:
                 with error:
                     if error.code == 404:
@@ -80,9 +87,25 @@ def sync_price_map(connection):
     prices = [row for row in batches if math.isfinite(row[3])]
     if not prices:
         raise RuntimeError("Keine ergänzenden Preise für die Preiskarte erhalten.")
-    with connection.cursor() as cursor:
-        cursor.executemany(
-            "INSERT INTO energy_price_map_day (data_date, kurzel, source, price) VALUES (%s, %s, %s, %s) "
-            "ON DUPLICATE KEY UPDATE source = VALUES(source), price = VALUES(price)", prices,
-        )
-    logging.info("Preiskarte: %d ergänzende Tagespreise verarbeitet.", len(prices))
+    connection.begin()
+    try:
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO energy_price_map_day (data_date, kurzel, source, price) VALUES (%s, %s, %s, %s) "
+                "ON DUPLICATE KEY UPDATE source = VALUES(source), price = VALUES(price)", prices,
+            )
+            for zone, source, intervals in series:
+                cursor.execute(
+                    "DELETE FROM energy_price_map_time WHERE kurzel = %s AND date_time >= %s AND date_time < %s",
+                    (zone, intervals[0][0], intervals[-1][1]),
+                )
+                cursor.executemany(
+                    "INSERT INTO energy_price_map_time (kurzel, date_time, end_time, source, price) VALUES (%s, %s, %s, %s, %s)",
+                    [(zone, left, right, source, value) for left, right, value in intervals],
+                )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    logging.info("Preiskarte: %d ergänzende Tagespreise und %d Intervalle verarbeitet.",
+                 len(prices), sum(len(intervals) for _, _, intervals in series))

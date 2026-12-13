@@ -545,6 +545,49 @@ a.period-column time { font-weight: 650; }
 }
 
 .pricemap-gradient-uniform { background: #ffe899; }
+.pricemap-time {
+    padding: 0.75rem clamp(0.85rem, 3vw, 2rem);
+    border-bottom: 1px solid var(--line);
+}
+
+.pricemap-time-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+}
+
+.pricemap-time-header label { font-weight: 650; }
+.pricemap-time-header output { font-variant-numeric: tabular-nums; }
+.pricemap-time-header button {
+    min-height: 2rem;
+    margin-inline-start: auto;
+    border-color: var(--line);
+    color: var(--green);
+    background: var(--paper);
+    font-size: 0.875rem;
+}
+
+.pricemap-time-header button:disabled { opacity: 0.55; cursor: default; }
+.pricemap-time input[type="range"] {
+    display: block;
+    width: 100%;
+    min-height: 1.65rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: var(--green);
+}
+
+.pricemap-time-range {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.pricemap-scale[hidden], .pricemap-table-source[hidden] { display: none; }
 .pricemap-stage { background: #edf2ef; }
 .pricemap-canvas { height: clamp(25rem, 67vh, 49rem); }
 .pricemap-tiles { filter: saturate(0.35) brightness(1.055); }
