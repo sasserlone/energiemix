@@ -36,7 +36,7 @@ final class EnergySourceData
 
         $utc = new DateTimeZone('UTC');
         $query = $this->pdo->prepare(
-            'SELECT date_time, energy_typ, power FROM energy_source_date
+            'SELECT date_time, energy_typ, power FROM energy_source_time
              WHERE date_time >= ? AND date_time < ? ORDER BY date_time, energy_typ'
         );
         $query->execute([

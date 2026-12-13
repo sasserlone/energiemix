@@ -1,4 +1,6 @@
-CREATE TABLE IF NOT EXISTS energy_source_date (
+RENAME TABLE IF EXISTS energy_source_date TO energy_source_time;
+
+CREATE TABLE IF NOT EXISTS energy_source_time (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     date_time DATETIME NOT NULL,
     energy_typ VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

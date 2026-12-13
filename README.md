@@ -23,11 +23,13 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
    ```sh
    sudo mariadb energiemix < database/users.sql
-   sudo mariadb energiemix < database/energy_source_date.sql
+   sudo mariadb energiemix < database/energy_source_time.sql
    sudo mariadb energiemix < database/energy_source_group.sql
    ```
 
-   Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_date` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
+   Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
+
+   Bei einem Upgrade benennt `database/energy_source_time.sql` eine vorhandene `energy_source_date` direkt in `energy_source_time` um. Während des Upgrades Timer und Pfad-Unit des Imports anhalten und einen laufenden Import zuerst abschließen lassen. Nach dem Einspielen des Schemas SELECT und INSERT auf die umbenannte Tabelle vergeben. MariaDB überträgt tabellenbezogene Rechte bei der Umbenennung nicht. Die alten Rechte können anschließend entzogen und die Units wieder gestartet werden.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -97,7 +99,7 @@ Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiem
 
 ## Historische Daten
 
-`energy_source_date` speichert je Messintervall und API-Reihe eine Zeile mit `id`, `date_time`, `energy_typ` und `power`. `date_time` bezeichnet den Intervallbeginn in UTC. `energy_typ` ist die Reihen-ID aus `/v2/public_power`. `power` enthält den Originalwert (für Erzeugungsreihen MW, für Anteilsreihen Prozent). Fehlende Messwerte bleiben SQL-NULL. Der Eindeutigkeitsschlüssel liegt auf Zeit und Reihen-ID.
+`energy_source_time` speichert je Messintervall und API-Reihe eine Zeile mit `id`, `date_time`, `energy_typ` und `power`. `date_time` bezeichnet den Intervallbeginn in UTC. `energy_typ` ist die Reihen-ID aus `/v2/public_power`. `power` enthält den Originalwert (für Erzeugungsreihen MW, für Anteilsreihen Prozent). Fehlende Messwerte bleiben SQL-NULL. Der Eindeutigkeitsschlüssel liegt auf Zeit und Reihen-ID.
 
 `energy_source_day` hält je Berliner Kalendertag die Intervalllänge, die Erzeugungssummen in GWh und Summen und Messwertzahlen der Zusatzreihen. Der Job schreibt Messzeilen und Tagessummen atomar. Er übernimmt nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet. `historical_data` bleibt als Migrationsquelle erhalten.
 

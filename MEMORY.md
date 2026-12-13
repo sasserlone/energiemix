@@ -124,3 +124,11 @@
 - Unter der Torte erscheinen die sechs Zusatzwerte des Tagesmixes für den gewählten Zeitraum. Energiemengen werden in GWh summiert. Die beiden Erneuerbaren-Anteile werden über verfügbare Messwerte nach Intervalllänge gewichtet. PHP und Python teilen die Definitionen in `config/energy-indicators.json`.
 - `energy_source_day.indicators` speichert Summe und Anzahl der Messwerte pro Zusatzreihe und Tag. Der Python-Importjob schreibt diese Werte zusammen mit den Tagessummen. `backfill-indicators` hat auf dem Server die 4.362 bereits importierten Tage ergänzt. Ein Wiederholungslauf fand 0 offene Tage.
 - Geprüft wurden PHP-, JavaScript- und Python-Syntax, Gruppentabellen, Balken und HTTP-Ausgabe aller drei Module, Kennzahlen gegen MariaDB-Rohdaten, Intervallgewichtung, fehlende Werte und Python-Import mit temporären Tabellen. Keine UI-Tests oder Testkonten.
+
+## 13.12.2026
+
+### Messwerttabelle in `energy_source_time` umbenannt
+
+- `database/energy_source_time.sql` benennt die vorhandene `energy_source_date` per `RENAME TABLE` um und legt bei Neuinstallationen die Tabelle direkt unter dem neuen Namen an. PHP und der Python-Importer verwenden `energy_source_time`.
+- Auf dem Server blieben die InnoDB-Tabellen-ID, 9.039.840 Zeilen, 93.896 fehlende Messwerte und die Grenzen der IDs und Zeitstempel erhalten. Das Dienstkonto hat SELECT und INSERT auf dem neuen Namen. Timer und Pfad-Unit sind wieder aktiv.
+- PHP- und Python-Syntax, identische HTTP-Ausgabe eines gespeicherten Tages, Neuinstallation, wiederholbare Umbenennung sowie `INSERT`, `LOAD DATA` und Backfill in einer temporären Datenbank geprüft. Keine UI-Tests oder Testkonten.

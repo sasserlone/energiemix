@@ -122,7 +122,7 @@ def store_days(connection, days, *, bulk=False):
             with connection.cursor() as cursor:
                 if batch is not None:
                     cursor.execute(
-                        "LOAD DATA LOCAL INFILE %s INTO TABLE energy_source_date (date_time, energy_typ, power)",
+                        "LOAD DATA LOCAL INFILE %s INTO TABLE energy_source_time (date_time, energy_typ, power)",
                         (batch.name,),
                     )
                     if cursor.warning_count or cursor.rowcount != sum(len(day[3]) for day in days):
@@ -130,7 +130,7 @@ def store_days(connection, days, *, bulk=False):
                 for day, minutes, totals, rows in days:
                     if batch is None:
                         cursor.executemany(
-                            "INSERT INTO energy_source_date (date_time, energy_typ, power) VALUES (%s, %s, %s)", rows
+                            "INSERT INTO energy_source_time (date_time, energy_typ, power) VALUES (%s, %s, %s)", rows
                         )
                     stats = {}
                     for _, source, power in rows:
@@ -194,7 +194,7 @@ def backfill_indicators(connection):
                 start = datetime.combine(day, clock_time.min, BERLIN).astimezone(UTC).replace(tzinfo=None)
                 end = datetime.combine(day + ONE_DAY, clock_time.min, BERLIN).astimezone(UTC).replace(tzinfo=None)
                 cursor.execute(
-                    "SELECT energy_typ, SUM(power), COUNT(power) FROM energy_source_date "
+                    "SELECT energy_typ, SUM(power), COUNT(power) FROM energy_source_time "
                     f"WHERE date_time >= %s AND date_time < %s AND energy_typ IN ({series}) "
                     "AND power IS NOT NULL GROUP BY energy_typ",
                     (start, end, *INDICATORS),
