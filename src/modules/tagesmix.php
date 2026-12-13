@@ -9,9 +9,10 @@ $now = new DateTimeImmutable('now', $berlin);
 $today = $now->setTime(0, 0);
 $requested = $_GET['date'] ?? $today->format('Y-m-d');
 $day = EnergyMix::parseDay($requested, $berlin);
-$chartView = ($_GET['view'] ?? null) === 'bars' ? 'bars' : 'pie';
+$requestedView = $_GET['view'] ?? null;
+$chartView = in_array($requestedView, ['bars', 'area'], true) ? $requestedView : 'pie';
 $barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
-$includeHours = $chartView === 'bars';
+$includeHours = $chartView !== 'pie';
 $mix = null;
 $error = null;
 

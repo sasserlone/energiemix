@@ -366,6 +366,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 
 .period-bars {
     position: relative;
+    grid-area: 1 / 2;
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     margin: 0;
@@ -373,7 +374,7 @@ tbody tr:last-child > * { border-bottom: 0; }
     list-style: none;
 }
 
-.period-bars::before {
+.period-bars::before, .period-area::before {
     position: absolute;
     inset: 0 0 auto;
     height: var(--plot-height);
@@ -381,6 +382,21 @@ tbody tr:last-child > * { border-bottom: 0; }
     background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
     pointer-events: none;
     content: "";
+}
+
+.period-area {
+    position: relative;
+    grid-area: 1 / 2;
+    height: var(--plot-height);
+    pointer-events: none;
+}
+
+.period-area + .period-bars::before { content: none; }
+
+.period-area-band {
+    position: absolute;
+    inset: 0;
+    background: var(--tone);
 }
 
 .period-column {
@@ -397,6 +413,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 }
 
 :is(a, [role="img"]).period-column:hover { background: #f0f5f2; }
+.period-area + .period-bars :is(a, [role="img"]).period-column:hover { background: rgb(20 65 45 / 8%); }
 .period-column:focus-visible { outline-offset: -2px; }
 a.period-column time { font-weight: 650; }
 .period-missing { color: var(--muted); }

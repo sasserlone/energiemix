@@ -15,7 +15,8 @@ $columnInterval = $isAll ? '+1 year' : ($isYear ? '+1 month' : '+1 day');
 $requested = $_GET[$period] ?? $current->format($periodFormat);
 $selected = $isAll ? $current
     : (is_string($requested) ? EnergyMix::parseDay($requested . ($isYear ? '-01-01' : '-01'), $berlin) : null);
-$chartView = ($_GET['view'] ?? null) === 'pie' ? 'pie' : 'bars';
+$requestedView = $_GET['view'] ?? null;
+$chartView = in_array($requestedView, ['pie', 'area'], true) ? $requestedView : 'bars';
 $barMetric = ($_GET['unit'] ?? null) === 'percent' ? 'percent' : 'gwh';
 $columnMixes = [];
 $sourceGroups = null;
@@ -182,7 +183,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
                 'label' => $columnLabel,
                 'total' => $columnMix['total'] ?? null,
                 'shares' => array_column($columnMix['shares'] ?? [], 'gwh', 'label'),
-                'href' => '/?' . ($isAll ? 'modul=jahresmix&year=' : ($isYear ? 'modul=monatsmix&month=' : 'date=')) . $key,
+                'href' => '/?' . ($isAll ? 'modul=jahresmix&year=' : ($isYear ? 'modul=monatsmix&month=' : 'date=')) . $key
+                    . ($chartView === 'area' ? '&view=area&unit=' . $barMetric : ''),
                 'description' => $description,
             ];
         }
@@ -194,8 +196,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
 
         $axisIncrement = 100;
         $barUnit = $isAll ? 'Jahr' : ($isYear ? 'Monat' : 'Tag');
-        $barUnitQuery = $periodQuery + ['view' => 'bars'];
-        $chartLabel = ($isAll ? 'Jahresbalken' : ($isYear ? 'Monatsbalken' : 'Tagesbalken')) . ' für ' . $periodLabel;
+        $barUnitQuery = $periodQuery + ['view' => $chartView];
+        $chartLabel = ($isAll ? 'Jahreswerte' : ($isYear ? 'Monatswerte' : 'Tageswerte')) . ' für ' . $periodLabel;
         $missingBarLabel = 'Keine gespeicherten Daten.';
         require __DIR__ . '/mix-bars.php';
         ?>

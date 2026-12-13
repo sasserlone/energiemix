@@ -72,10 +72,10 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
-| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Umschaltung zwischen Tagestorte und gestapelten Stundenbalken. Die Balken zeigen je Energieträger wahlweise GWh oder Prozentanteile an der jeweiligen Stunde. |
-| Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit gestapelten Tagesbalken in GWh oder Prozent und einer Monatstorte. Die Torte zeigt summierte GWh und Prozentanteile je Energieträger. |
-| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit gestapelten Monatsbalken in GWh oder Prozent und einer Jahrestorte. Die Balken verlinken auf den Monatsmix. Die Torte zeigt die summierten GWh und Prozentanteile je Energieträger für das Jahr. |
-| Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Gestapelte Jahresbalken in GWh oder Prozent verlinken auf den Jahresmix. Die Torte summiert die Erzeugung je Energieträger über die gesamte importierte Historie. |
+| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Tagestorte und gestapelten Stundenwerten als Balken oder Flächen. |
+| Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Monatstorte und gestapelten Tageswerten als Balken oder Flächen. Die Tageswerte verlinken auf den Tagesmix. |
+| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit Jahrestorte und gestapelten Monatswerten als Balken oder Flächen. Die Monatswerte verlinken auf den Monatsmix. |
+| Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Die Jahressummen erscheinen als Balken oder Flächen und verlinken auf den Jahresmix. Die Torte summiert die Erzeugung über die gesamte importierte Historie. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -120,7 +120,9 @@ Die Preise liegen intern in der Datenbank. Die API weist je Gebotszone die Nutzu
 
 Der Tagesmix liest importierte Tage aus MariaDB. Der laufende Tag und fehlende historische Tage können weiterhin direkt bei der API angezeigt werden. Die Übernahme in die Datenbank erfolgt durch den Python-Job.
 
-Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balkenansicht summiert die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt. Beim Datumswechsel bleibt die gewählte Ansicht erhalten.
+Der Umschalter der Mixmodule bietet Balkendiagramm (`view=bars`), Flächendiagramm (`view=area`) und Tortendiagramm (`view=pie`). Balken und Flächen stapeln dieselben Energieträgergruppen auf derselben Skala. Die Flächen verbinden benachbarte Werte und unterbrechen die Darstellung bei fehlenden Werten. Beide Zeitreihenansichten bieten GWh (`unit=gwh`) und den prozentualen Anteil an der erfassten Erzeugung des jeweiligen Intervalls (`unit=percent`). Beim Zeitraum- oder Einheitenwechsel bleibt der Diagrammtyp erhalten. Links zu einem feineren Zeitraum übernehmen aus der Flächenansicht auch die Einheit.
+
+Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balken- und Flächenansicht summieren die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt.
 
 Unter der Tagestorte stehen Netzlast, Residuallast, die Erneuerbaren-Anteile an Netzlast und Erzeugung, der Stromverbrauch der Pumpspeicher und der Saldo des grenzüberschreitenden Stromhandels. Die Leistungsreihen werden über die abgeschlossenen Intervalle in GWh summiert. Die Prozentreihen zeigen den arithmetischen Mittelwert der verfügbaren Intervalle. Der Pumpspeicherverbrauch wird mit umgekehrtem API-Vorzeichen als Verbrauch dargestellt. Beim Handelssaldo steht Plus für Nettoimport und Minus für Nettoexport.
 

@@ -141,3 +141,9 @@
 - Preise bleiben in der Originalwährung je MWh. `energy_price_import.currency` speichert das Währungskürzel der Gebotszone. Der Live-Abruf von `UA-IPS` liefert `UAH` und den Zeitzonennamen `Europe/Kiev`, den der Import auf `Europe/Kyiv` abbildet.
 - Geprüft wurden Preisrevisionen, stabile IDs, negative und fehlende Preise, Sommerzeitwechsel, Wiederanlauf und HTTP 429 mit `Retry-After`. Der Live-Abgleich für `DE-LU` bestätigte 24 Stundenpreise am 30.09.2025, 96 Viertelstundenpreise am 01.10.2025 und den Tagesmittelwert aus den gespeicherten Intervallen. Keine UI-Tests oder Testkonten.
 - Der Erstimport hat alle 57 Gebotszonen geprüft. Für 56 Zonen wurden 6.159.300 Einzelpreise und 197.378 Tagespreise vom 01.01.2015 bis zum bereits veröffentlichten 14.12.2026 gespeichert. `UA-BEI` lieferte keine Daten. `UA-IPS` wurde nach der Anpassung an UAH gezielt nachgeladen. Die Intervallzahlen stimmen je Zone zwischen beiden Tabellen überein. Timer und Pfad-Unit sind aktiv.
+
+### Gestapelte Flächendiagramme in den Mixmodulen
+
+- Der gemeinsame Ansichtsumschalter bietet für Tages-, Monats-, Jahres- und Gesamtmix `view=area` neben `view=bars` und `view=pie`. Die Flächen teilen sich Daten, Stapelreihenfolge und Skalierung mit den Balken. Zeiträume ohne Werte unterbrechen die Flächen. Ein einzelner vorhandener Wert füllt die Breite seines Intervalls.
+- Die Auswahl bleibt beim Wechsel von Zeitraum und Einheit erhalten. Verlinkte Intervalle führen in der Flächenansicht mit derselben Einheit zum feineren Zeitraum. Die Flächen werden aus Prozentkoordinaten als CSS-Polygone gerendert.
+- Geprüft wurden PHP-Syntax, gestapelte Flächenkoordinaten mit Datenlücke und Einzelintervall, HTTP-Ausgabe aller vier Module und Diagrammtypen, Einheitenlinks sowie der Tag mit doppelter 02-Uhr-Stunde. Keine UI-Tests oder Testkonten.
