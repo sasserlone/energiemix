@@ -41,9 +41,11 @@ $moduleContent = ob_get_clean();
                 <?php else: ?>
                     <a href="/?modul=anmeldung" <?= $modulKey === 'anmeldung' ? 'aria-current="page"' : '' ?>>Anmelden</a>
                 <?php endif; ?>
-                <label class="theme-switch" id="theme-switch" hidden>
-                    <input type="checkbox" role="switch" id="night-mode">
-                    <span>Nachtmodus</span>
+                <label class="theme-switch" id="theme-switch" title="Tag- und Nachtmodus" hidden>
+                    <input type="checkbox" role="switch" id="night-mode" aria-label="Nachtmodus">
+                    <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <use href="<?= View::asset('assets/lucide.svg') ?>#sun-moon"></use>
+                    </svg>
                 </label>
             </nav>
         </div>

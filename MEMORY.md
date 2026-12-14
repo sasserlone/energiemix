@@ -224,3 +224,20 @@
 - `stromhandel` zeigt geplante kommerzielle Ein- und Ausfuhren Deutschlands in GWh. Tageshandel zeigt Stunden, Monatshandel Tage, Jahreshandel Monate und Gesamthandel Jahre. Der Import steht oberhalb der Nulllinie, der Export darunter. Links führen in feinere Zeiträume. Zeitumstellung, unvollständige und fehlende Zeiträume sind berücksichtigt.
 - `energy_trade_import.py` liest die Grenzwerte aus Energy-Charts `/v2/cbet`, trennt die Richtungen pro Grenze und speichert Intervall- und Tagessummen atomar in `energy_trade_time` und `energy_trade_day`. Der bestehende Job aktualisiert den Stromhandel. Der Erstlauf speicherte 4.366 Tage vom 01.01.2015 bis 14.12.2026 mit 419.132 Intervallen. Beide Tabellen ergaben übereinstimmende Import- und Exportsummen.
 - PHP-, Python- und CSS-Syntax, die vier HTTP-Ansichten, 23- und 25-Stunden-Tage, ungültige Datumsangaben, gleichzeitigen Import und Export, Nullwerte und Grenzwertlücken geprüft. Keine UI-Tests oder Testkonten.
+
+### Einheitlicher Strommix-Titel und Lucide-Symbole
+
+- Alle vier Ansichten verwenden die Modulüberschrift „Strommix Deutschland“. Die Zeitraumwahl zeigt „Tag“, „Monat“, „Jahr“ und „Gesamt“.
+- Die Diagrammwahl nutzt `chart-column`, `chart-area` und `chart-pie` mit deutschen Tooltips und zugänglichen Namen. Der Modusschalter im Seitenkopf nutzt `sun-moon` und behält seine Checkbox-Semantik. Die vier SVG-Symbole liegen zusammen mit der ISC-Lizenz in `public/assets/`.
+- PHP- und CSS-Syntax, alle vier HTTP-Ansichten, Diagrammlinks, Tooltips, zugängliche Namen und die Auslieferung des SVG mit dem richtigen MIME-Typ geprüft. Keine UI-Tests oder Testkonten.
+
+### Gemeinsame Bedienleiste im Strommix
+
+- Die beschrifteten Gruppen „Intervall“ und „Chart“ stehen in der gemeinsamen Leiste am Diagramm. In den Ansichten Tag, Monat und Jahr folgt die Zeitauswahl als dritte Gruppe. Auf schmalen Bildschirmen können die Gruppen umbrechen.
+- PHP- und CSS-Syntax, die Reihenfolge der Gruppen und die Formulareinstellungen anhand der HTTP-Ausgabe aller vier Ansichten geprüft. Die Zeitauswahl bleibt auch bei einem Zeitraum ohne Daten vorhanden. Keine UI-Tests oder Testkonten.
+- Intervallgruppe, Chartgruppe, Zeiteingabe und „Anzeigen“ verwenden dieselbe Höhe von 2,75 rem. CSS-Syntax und Auslieferung in allen vier Ansichten geprüft.
+
+### Pfeile neben der Zeitauswahl im Strommix
+
+- Das gemeinsame Formular zeigt links und rechts der Zeiteingabe Lucide-Chevrons mit Tooltips. Sie wechseln um einen Tag, Monat oder ein Jahr und behalten Diagrammtyp, Einheit und Preiseinblendung bei. Links in zukünftige Zeiträume sind deaktiviert. Die Feather-abgeleiteten Symbole ergänzen den lokalen SVG-Sprite mit MIT-Lizenzhinweis.
+- PHP- und CSS-Syntax, SVG-Auslieferung, Schaltjahr, Monats- und Jahreswechsel sowie die deaktivierte Vorwärtsnavigation für den aktuellen Monat und das aktuelle Jahr geprüft. Keine UI-Tests oder Testkonten.

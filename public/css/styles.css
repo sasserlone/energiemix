@@ -82,7 +82,7 @@ h1 {
 
 .intro p { margin-top: 0.75rem; color: var(--muted); }
 
-.date-form label { display: block; margin-bottom: 0.3rem; font-size: 0.875rem; font-weight: 650; }
+.date-form label, .mix-toolbar-label { display: block; margin-bottom: 0.3rem; font-size: 0.875rem; font-weight: 650; }
 .date-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 button, input {
@@ -108,6 +108,13 @@ button { border-color: var(--green); color: var(--on-green); background: var(--g
     gap: 0.3rem 1rem;
     padding: 1rem clamp(0.85rem, 3vw, 2rem);
     border-bottom: 1px solid var(--line);
+}
+
+.mix-toolbar {
+    --mix-control-height: 2.75rem;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.65rem 1rem;
 }
 
 .mix-header-controls {
@@ -244,35 +251,43 @@ tbody tr:last-child > * { border-bottom: 0; }
 .site-nav button { min-height: 2rem; font-size: 0.875rem; }
 
 .theme-switch:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-height: 2.5rem;
-    font-size: 0.875rem;
-    font-weight: 650;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    color: var(--green);
     cursor: pointer;
 }
 
 .theme-switch input {
-    appearance: none;
-    width: 2rem;
-    height: 1.15rem;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     min-height: 0;
     margin: 0;
-    padding: 0;
-    border-color: var(--muted);
-    border-radius: 1rem;
-    background: radial-gradient(circle at 0.55rem center, var(--muted) 0.28rem, transparent 0.31rem) var(--surface-soft);
+    opacity: 0;
     cursor: pointer;
 }
 
-.theme-switch input:checked {
-    border-color: var(--green);
-    background: radial-gradient(circle at 1.35rem center, var(--on-green) 0.28rem, transparent 0.31rem) var(--green);
+.theme-switch:hover { background: var(--control-hover); }
+.theme-switch:has(input:checked) { color: var(--on-green); background: var(--green); }
+.theme-switch:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 3px; }
+.control-icon { display: block; width: 1.25rem; height: 1.25rem; }
+
+.period-views.icon-views a {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.4rem;
 }
 
 @media (forced-colors: active) {
-    .theme-switch input { appearance: auto; width: auto; }
+    .theme-switch:has(input:checked) { color: HighlightText; background: Highlight; forced-color-adjust: none; }
 }
 
 .account-panel {
@@ -396,6 +411,38 @@ tbody tr:last-child > * { border-bottom: 0; }
 
 .period-views a:hover { background: var(--control-hover); }
 .period-views a:is([aria-current="true"], [aria-current="page"]) { color: var(--on-green); background: var(--green); }
+
+.mix-toolbar .period-views {
+    --mix-control-inset: 0.25rem;
+    min-block-size: var(--mix-control-height);
+    padding: var(--mix-control-inset);
+}
+
+.mix-toolbar .period-views a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: calc(var(--mix-control-height) - 2 * var(--mix-control-inset) - 2px);
+    padding-block: 0;
+}
+
+.mix-toolbar .date-controls :is(input, button) { block-size: var(--mix-control-height); }
+
+.mix-date-step { display: flex; gap: 0.25rem; min-inline-size: 0; }
+.mix-date-step input { min-inline-size: 0; }
+
+.mix-date-arrow {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 var(--mix-control-height);
+    block-size: var(--mix-control-height);
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: var(--paper);
+}
+
+.mix-date-arrow:hover { background: var(--control-hover); }
+.mix-date-arrow[aria-disabled="true"] { color: var(--muted); background: var(--paper); opacity: 0.65; }
 
 .mix-variants {
     width: fit-content;

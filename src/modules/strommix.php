@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 $mixVariants = [
-    'tagesmix' => ['label' => 'Tagesmix', 'period' => 'date', 'format' => 'Y-m-d'],
-    'monatsmix' => ['label' => 'Monatsmix', 'period' => 'month', 'format' => 'Y-m'],
-    'jahresmix' => ['label' => 'Jahresmix', 'period' => 'year', 'format' => 'Y'],
-    'gesamtmix' => ['label' => 'Gesamtmix', 'period' => 'all', 'format' => null],
+    'tagesmix' => ['label' => 'Tag', 'period' => 'date', 'format' => 'Y-m-d'],
+    'monatsmix' => ['label' => 'Monat', 'period' => 'month', 'format' => 'Y-m'],
+    'jahresmix' => ['label' => 'Jahr', 'period' => 'year', 'format' => 'Y'],
+    'gesamtmix' => ['label' => 'Gesamt', 'period' => 'all', 'format' => null],
 ];
 $requestedModule = $_GET['modul'] ?? null;
 $requestedVariant = is_string($requestedModule) && isset($mixVariants[$requestedModule])

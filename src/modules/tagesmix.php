@@ -61,35 +61,21 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
 ?>
 <header class="intro">
     <div>
-        <h1>Strommix Deutschland</h1>
+        <h1><?= View::e(Modules::titel($modulKey)) ?></h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>
     </div>
 </header>
 
 <section class="panel" aria-labelledby="mix-day-date">
-    <?php require __DIR__ . '/mix-variants.php'; ?>
-    <header class="panel-header">
-        <div class="mix-header-controls">
-            <?php if ($error === null && $hasChartData): ?>
-                <?php
-                $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery;
-                require __DIR__ . '/mix-views.php';
-                ?>
-            <?php endif; ?>
-            <form method="get" class="date-form">
-                <input type="hidden" name="modul" value="strommix">
-                <input type="hidden" name="mix" value="tagesmix">
-                <input type="hidden" name="view" value="<?= $chartView ?>">
-                <input type="hidden" name="unit" value="<?= $barMetric ?>">
-                <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
-                <label for="day">Kalendertag</label>
-                <div class="date-controls">
-                    <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
-                        max="<?= $today->format('Y-m-d') ?>" required>
-                    <button type="submit">Anzeigen</button>
-                </div>
-            </form>
-        </div>
+    <header class="panel-header mix-toolbar">
+        <?php require __DIR__ . '/mix-variants.php'; ?>
+        <?php if ($error === null && $hasChartData): ?>
+            <?php
+            $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery;
+            require __DIR__ . '/mix-views.php';
+            ?>
+        <?php endif; ?>
+        <?php $mixDateLimit = $today; require __DIR__ . '/mix-date-form.php'; ?>
     </header>
 
     <?php if ($error !== null): ?>
