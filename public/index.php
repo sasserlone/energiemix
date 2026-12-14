@@ -25,10 +25,7 @@ $moduleContent = ob_get_clean();
         <div class="shell site-bar">
             <a class="brand" href="/">Energiemix</a>
             <nav class="site-nav" aria-label="Hauptnavigation">
-                <a href="/" <?= $modulKey === 'tagesmix' ? 'aria-current="page"' : '' ?>>Tagesmix</a>
-                <a href="/?modul=monatsmix" <?= $modulKey === 'monatsmix' ? 'aria-current="page"' : '' ?>>Monatsmix</a>
-                <a href="/?modul=jahresmix" <?= $modulKey === 'jahresmix' ? 'aria-current="page"' : '' ?>>Jahresmix</a>
-                <a href="/?modul=gesamtmix" <?= $modulKey === 'gesamtmix' ? 'aria-current="page"' : '' ?>>Gesamtmix</a>
+                <a href="/?modul=strommix" <?= $modulKey === 'strommix' ? 'aria-current="page"' : '' ?>>Strommix</a>
                 <a href="/?modul=pricemap" <?= $modulKey === 'pricemap' ? 'aria-current="page"' : '' ?>>Preiskarte</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>

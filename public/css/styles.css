@@ -122,6 +122,7 @@ button { border-color: var(--green); color: var(--on-green); background: var(--g
 
 h2 { font-size: 1.15rem; }
 .status, .source { color: var(--muted); font-size: 0.875rem; }
+.mix-status { padding: 0 clamp(0.85rem, 3vw, 2rem) 1rem; }
 
 .mix {
     display: grid;
@@ -394,7 +395,12 @@ tbody tr:last-child > * { border-bottom: 0; }
 }
 
 .period-views a:hover { background: var(--control-hover); }
-.period-views a[aria-current="true"] { color: var(--on-green); background: var(--green); }
+.period-views a:is([aria-current="true"], [aria-current="page"]) { color: var(--on-green); background: var(--green); }
+
+.mix-variants {
+    width: fit-content;
+    margin: 1rem clamp(0.85rem, 3vw, 2rem) 0;
+}
 
 .period-figure { padding: clamp(0.85rem, 3vw, 2rem); }
 

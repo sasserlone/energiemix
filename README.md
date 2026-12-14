@@ -79,10 +79,7 @@ Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterran
 
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
-| Tagesmix | `/` oder `/?modul=tagesmix` | Öffentliche Datumsauswahl mit Tagestorte und gestapelten Stundenwerten als Balken oder Flächen. |
-| Monatsmix | `/?modul=monatsmix` | Öffentliche Monatsauswahl mit Monatstorte und gestapelten Tageswerten als Balken oder Flächen. Die Tageswerte verlinken auf den Tagesmix. |
-| Jahresmix | `/?modul=jahresmix` | Öffentliche Jahresauswahl mit Jahrestorte und gestapelten Monatswerten als Balken oder Flächen. Die Monatswerte verlinken auf den Monatsmix. |
-| Gesamtmix | `/?modul=gesamtmix` | Öffentliche Übersicht aller importierten Jahre. Die Jahressummen erscheinen als Balken oder Flächen und verlinken auf den Jahresmix. Die Torte summiert die Erzeugung über die gesamte importierte Historie. |
+| Strommix | `/` oder `/?modul=strommix` | Öffentliche Übersicht mit vier Umschaltern für Tagesmix, Monatsmix, Jahresmix und Gesamtmix im Diagrammbereich. Die Ansichten bieten Torte, Balken und Flächen. |
 | Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit Day-Ahead-Tagesmitteln, Zeitregler und Preistabelle in €/MWh für den gewählten Liefertag. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
@@ -136,9 +133,13 @@ Der Tagesmix liest importierte Tage aus MariaDB. Der laufende Tag und fehlende h
 
 Der Umschalter der Mixmodule bietet Balkendiagramm (`view=bars`), Flächendiagramm (`view=area`) und Tortendiagramm (`view=pie`). Balken und Flächen stapeln dieselben Energieträgergruppen auf derselben Skala. Die Flächen verbinden benachbarte Werte und unterbrechen die Darstellung bei fehlenden Werten. Beide Zeitreihenansichten bieten GWh (`unit=gwh`) und den prozentualen Anteil an der erfassten Erzeugung des jeweiligen Intervalls (`unit=percent`). Beim Zeitraum- oder Einheitenwechsel bleibt der Diagrammtyp erhalten. Links zu einem feineren Zeitraum übernehmen aus der Flächenansicht auch die Einheit.
 
+Strommix öffnet standardmäßig den Tagesmix. Die vier Zeitraum-Schaltflächen verwenden `mix=tagesmix`, `mix=monatsmix`, `mix=jahresmix` und `mix=gesamtmix`. Sie übernehmen Diagrammtyp, Einheit und die Auswahl der Preislinie. Die bisherigen Links mit einem der vier Modulnamen als `modul`-Parameter öffnen weiterhin die entsprechende Ansicht.
+
 Im Tages-, Monats- und Jahresmix folgt die Zeitraumwahl unmittelbar auf den Diagrammumschalter. Bei wenig Platz steht sie darunter. Der Gesamtmix umfasst alle importierten Jahre.
 
 In der Balken- und Flächenansicht blendet der Schalter „Börsenstrompreis einblenden“ (`price=1`) die Day-Ahead-Preiskurve mit einer eigenen rechten Achse in €/MWh ein. Die Anzeige liest ausschließlich die gespeicherten Werte für Deutschland aus MariaDB. Bis einschließlich 30.09.2018 verwendet sie `DE-AT-LU`, ab dem 01.10.2018 `DE-LU`. Im Tagesmix bleibt die ursprüngliche Stunden- oder Viertelstundenauflösung erhalten. Monats-, Jahres- und Gesamtmix zeigen Tages-, Monats- beziehungsweise Jahresmittel. Mittel über mehrere Tage werden nach bepreisten Minuten gewichtet. Fehlende Preise unterbrechen die Linie und negative Preise erscheinen auf der Preisskala. Die Auswahl bleibt bei Zeitraum-, Einheiten- und Ansichtswechseln erhalten. Die Preise stammen von Bundesnetzagentur | SMARD.de über Energy-Charts.info.
+
+Der gewählte Zeitraum und die Datenabdeckung stehen in allen vier Ansichten in einer kleinen Statuszeile unter dem Diagramm. Im Tagesmix steht bei laufender Erfassung auch die Uhrzeit des letzten Datenstands dort.
 
 Im Tagesmix ist das Tortendiagramm die Standardansicht. Die Balken- und Flächenansicht summieren die Energie aus abgeschlossenen Messintervallen je Berliner Stunde. Fehlende und unvollständige Stunden sind markiert. Bei der Zeitumstellung enthält das Diagramm 23 oder 25 Stunden. Die beiden 02-Uhr-Stunden im Herbst erscheinen getrennt.
 

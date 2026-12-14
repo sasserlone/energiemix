@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 final class Modules
 {
-    private const STANDARD = 'tagesmix';
+    private const STANDARD = 'strommix';
     private const DEFINITION = [
-        'tagesmix' => ['titel' => 'Strommix Deutschland'],
-        'monatsmix' => ['titel' => 'Monatsmix Deutschland'],
-        'jahresmix' => ['titel' => 'Jahresmix Deutschland'],
-        'gesamtmix' => ['titel' => 'Gesamtmix Deutschland'],
+        'strommix' => ['titel' => 'Strommix Deutschland'],
         'pricemap' => ['titel' => 'Strompreiskarte'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],

@@ -202,3 +202,19 @@
 
 - Kalenderdatum, Monat und Jahr stehen im Tages-, Monats- und Jahresmix direkt hinter dem Diagrammumschalter. Bei wenig Platz bricht das Formular in die nächste Zeile um. Der Gesamtmix umfasst weiterhin alle importierten Jahre.
 - PHP- und CSS-Syntax sowie HTTP-Ausgabe aller vier Module geprüft. Die Formulare behalten Diagrammtyp, Einheit und Preiseinblendung bei und bleiben bei ungültigen oder leeren Zeiträumen erreichbar. Keine UI-Tests oder Testkonten.
+
+### Gemeinsames Modul Strommix
+
+- `strommix` ist der Standard und der einzige Eintrag für den Strommix in der Hauptnavigation. Vier Schaltflächen im Diagrammbereich wechseln zwischen Tages-, Monats-, Jahres- und Gesamtmix. Links behalten Diagrammtyp, Einheit und Preiseinblendung bei und leiten den passenden Zeitraum aus der aktuellen Auswahl ab.
+- Formulare, Diagrammumschalter und Links in feinere Zeiträume verwenden die neue Strommix-Route. Die bisherigen Modul-URLs werden auf dieselbe Ansicht geroutet. Die drei separaten Einstiegsvorlagen für Monats-, Jahres- und Gesamtmix sind entfernt.
+- PHP- und CSS-Syntax, neue und alte HTTP-Routen, Hauptnavigation sowie Links, Formulare und Preiseinblendung aller vier Ansichten geprüft. Keine UI-Tests oder Testkonten.
+
+### Datum und Datenstand unter dem Tagesmix
+
+- Das gewählte Datum, die Abdeckung der Erzeugungsintervalle und gegebenenfalls die Uhrzeit des letzten Datenstands stehen als kleine Statuszeile unter dem Tagesdiagramm.
+- PHP- und CSS-Syntax sowie HTTP-Ausgabe aller drei Diagrammtypen mit einem vollständigen historischen Tag und die laufende Tagesansicht mit 71 von 96 Intervallen um 17:45 Uhr geprüft. Keine UI-Tests oder Testkonten.
+
+### Zeitraum und Datenabdeckung unter den übrigen Mixdiagrammen
+
+- Monats-, Jahres- und Gesamtmix zeigen den Zeitraum und die Zahl der Tage mit Daten in derselben kleinen Statuszeile unter dem Diagramm wie der Tagesmix.
+- PHP- und CSS-Syntax und die HTML-Reihenfolge von Torte, Balken und Fläche in allen vier Ansichten geprüft. Keine UI-Tests oder Testkonten.

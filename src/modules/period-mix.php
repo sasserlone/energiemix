@@ -83,10 +83,11 @@ if ($isAll) {
     $endYear = $next->modify('-1 year')->format('Y');
     $periodLabel = $columnMixes === [] ? 'Alle importierten Jahre' : ($startYear === $endYear ? $startYear : $startYear . '–' . $endYear);
 }
-$periodQuery = ['modul' => $modulKey];
+$periodQuery = $mixRoute;
 if (!$isAll) {
     $periodQuery[$period] = $periodValue;
 }
+$mixReference = $isAll ? $now : $selected;
 $daysInPeriod = (int) $selected->diff($next)->format('%a');
 $columns = $isAll ? (int) $selected->diff($next)->format('%y') : ($isYear ? 12 : $daysInPeriod);
 $periodMix = EnergyMix::summarize($periodTotals, $sourceGroups);
@@ -94,19 +95,14 @@ $sources = array_column($periodMix['shares'], null, 'label');
 ?>
 <header class="intro">
     <div>
-        <h1><?= View::e(Modules::titel($modulKey)) ?></h1>
+        <h1><?= View::e($mixVariants[$mixVariant]['label']) ?> Deutschland</h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>
     </div>
 </header>
 
-<section class="panel" aria-labelledby="period-heading">
+<section class="panel" aria-labelledby="mix-period-label">
+    <?php require __DIR__ . '/mix-variants.php'; ?>
     <header class="panel-header">
-        <div>
-            <h2 id="period-heading"><?= View::e($periodLabel) ?></h2>
-            <?php if ($error === null && (!$isAll || $columnMixes !== [])): ?>
-                <p class="status"><?= $storedDays ?> von <?= $daysInPeriod ?> Tagen mit Daten</p>
-            <?php endif; ?>
-        </div>
         <div class="mix-header-controls">
             <?php if ($error === null && $columnMixes !== []): ?>
                 <?php
@@ -116,7 +112,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
             <?php endif; ?>
             <?php if (!$isAll): ?>
                 <form method="get" class="date-form">
-                    <input type="hidden" name="modul" value="<?= View::e($modulKey) ?>">
+                    <input type="hidden" name="modul" value="strommix">
+                    <input type="hidden" name="mix" value="<?= View::e($mixVariant) ?>">
                     <input type="hidden" name="view" value="<?= $chartView ?>">
                     <input type="hidden" name="unit" value="<?= $barMetric ?>">
                     <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
@@ -161,6 +158,11 @@ $sources = array_column($periodMix['shares'], null, 'label');
         $bars = [];
         $barNotes = [];
         $columnPlural = $isAll ? 'Jahre' : ($isYear ? 'Monate' : 'Tage');
+        $detailVariant = $isAll ? 'jahresmix' : ($isYear ? 'monatsmix' : 'tagesmix');
+        $detailQuery = ['modul' => 'strommix', 'mix' => $detailVariant];
+        if ($chartView === 'area' || $showPrice) {
+            $detailQuery += ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+        }
         if (count($columnMixes) < $columns) {
             $barNotes[] = 'Die grauen Striche markieren ' . $columnPlural . ' ohne gespeicherte Daten.';
         }
@@ -188,9 +190,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
                 'label' => $columnLabel,
                 'total' => $columnMix['total'] ?? null,
                 'shares' => array_column($columnMix['shares'] ?? [], 'gwh', 'label'),
-                'href' => '/?' . ($isAll ? 'modul=jahresmix&year=' : ($isYear ? 'modul=monatsmix&month=' : 'date=')) . $key
-                    . ($chartView === 'area' || $showPrice ? '&view=' . $chartView . '&unit=' . $barMetric : '')
-                    . ($showPrice ? '&price=1' : ''),
+                'href' => '/?' . http_build_query($detailQuery + [$mixVariants[$detailVariant]['period'] => $key]),
                 'description' => $description,
             ];
         }
@@ -210,6 +210,12 @@ $sources = array_column($periodMix['shares'], null, 'label');
         require __DIR__ . '/mix-bars.php';
         ?>
     <?php endif; ?>
+    <p class="status mix-status">
+        <span id="mix-period-label"><?= View::e($periodLabel) ?></span>
+        <?php if ($error === null && (!$isAll || $columnMixes !== [])): ?>
+            · <?= $storedDays ?> von <?= $daysInPeriod ?> Tagen mit Daten
+        <?php endif; ?>
+    </p>
 </section>
 
 <footer class="source">

@@ -56,6 +56,7 @@ if ($day === null || $day > $today) {
 }
 
 $date = $day->format('Y-m-d');
+$mixReference = $day;
 $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
 ?>
 <header class="intro">
@@ -65,32 +66,19 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
     </div>
 </header>
 
-<section class="panel" aria-labelledby="day-heading">
+<section class="panel" aria-labelledby="mix-day-date">
+    <?php require __DIR__ . '/mix-variants.php'; ?>
     <header class="panel-header">
-        <div>
-            <h2 id="day-heading"><time datetime="<?= View::e($date) ?>"><?= $day->format('d.m.Y') ?></time></h2>
-            <?php if ($mix !== null && $mix['intervals'] > 0): ?>
-                <p class="status">
-                    <?php if ($mix['intervals'] < $mix['dayIntervals']): ?>
-                        <?= $mix['intervals'] ?> von <?= $mix['dayIntervals'] ?> Intervallen mit Erzeugungsdaten
-                        <?php if ($day == $today): ?>
-                            · Stand <?= $mix['until']->format('H:i') ?> Uhr
-                        <?php endif; ?>
-                    <?php else: ?>
-                        Daten für den ganzen Tag
-                    <?php endif; ?>
-                </p>
-            <?php endif; ?>
-        </div>
         <div class="mix-header-controls">
             <?php if ($error === null && $hasChartData): ?>
                 <?php
-                $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric] + $priceQuery;
+                $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery;
                 require __DIR__ . '/mix-views.php';
                 ?>
             <?php endif; ?>
             <form method="get" class="date-form">
-                <input type="hidden" name="modul" value="tagesmix">
+                <input type="hidden" name="modul" value="strommix">
+                <input type="hidden" name="mix" value="tagesmix">
                 <input type="hidden" name="view" value="<?= $chartView ?>">
                 <input type="hidden" name="unit" value="<?= $barMetric ?>">
                 <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
@@ -113,6 +101,19 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
     <?php else: ?>
         <?php require __DIR__ . '/mix-pie.php'; ?>
     <?php endif; ?>
+    <p class="status mix-status">
+        <time id="mix-day-date" datetime="<?= View::e($date) ?>"><?= $day->format('d.m.Y') ?></time>
+        <?php if ($mix !== null && $mix['intervals'] > 0): ?>
+            <?php if ($mix['intervals'] < $mix['dayIntervals']): ?>
+                · <?= $mix['intervals'] ?> von <?= $mix['dayIntervals'] ?> Intervallen mit Erzeugungsdaten
+                <?php if ($day == $today): ?>
+                    · Stand <?= $mix['until']->format('H:i') ?> Uhr
+                <?php endif; ?>
+            <?php else: ?>
+                · Daten für den ganzen Tag
+            <?php endif; ?>
+        <?php endif; ?>
+    </p>
 </section>
 
 <footer class="source">
