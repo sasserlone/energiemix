@@ -187,3 +187,8 @@
 - Die CSS-Farbwerte gelten für Diagramme, Formulare und Preiskarte. Im Nachtmodus sind die OpenStreetMap-Kacheln abgedunkelt, die Farben der Preiszonen und der Preisskala bleiben vergleichbar.
 - Geprüft wurden PHP-, JavaScript- und CSS-Syntax, die HTTP-Ausgabe aller Module, Systemeinstellung und gespeicherte Auswahl, Änderungen in anderen Tabs, gesperrter Browserspeicher und Textkontraste beider Farbpaletten. Keine UI-Tests oder Testkonten.
 - Die Nachtpalette verwendet neutrale Grautöne für Flächen, Rahmen und Kartenkacheln sowie einen gedämpften Akzent für Links und Schalter. Datenfarben und Tagespalette behalten ihre Werte. CSS-Syntax, Textkontraste und HTTP-Auslieferung des aktualisierten Stylesheets geprüft.
+
+### Oben angeheftete Hauptnavigation
+
+- Der gemeinsame Seitenkopf bleibt mit `position: sticky` am oberen Fensterrand. Er bleibt im Dokumentfluss, damit auch die mehrzeilige Navigation auf schmalen Bildschirmen ihren Platz behält. Der deckende Hintergrund folgt dem Tag- oder Nachtmodus. Der Seitenkopf liegt über den Kartenebenen von Leaflet.
+- CSS-Syntax und HTTP-Auslieferung im Tagesmix und in der Preiskarte geprüft. Keine UI-Tests oder Testkonten.
