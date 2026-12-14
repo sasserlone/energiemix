@@ -71,6 +71,10 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
    `/var/lib/energiemix/backups` ist die Ablage für die ZIP-Backups. Ein abweichender Pfad lässt sich über `BACKUP_DIR` in der `.env` setzen. Das Verzeichnis muss für den PHP-Prozess beschreibbar sein und außerhalb des Webroots liegen.
 
+## Darstellung
+
+Der Schalter „Nachtmodus“ im Seitenkopf wechselt für alle Module zwischen Tag- und Nachtmodus, einschließlich Diagrammen, Formularen und Preiskarte. Im Nachtmodus sind die Flächen und Kartenkacheln grau. Die Diagramme und die Preiszonen behalten ihre Datenfarben. Ohne eigene Auswahl gilt die Systemeinstellung für helle oder dunkle Darstellung. Eine manuelle Auswahl wird lokal im Browser gespeichert und für weitere Seiten übernommen.
+
 ## Module
 
 | Modul | Aufruf | Funktion |

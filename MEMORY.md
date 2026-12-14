@@ -178,3 +178,12 @@
 - Die Karte lädt die für die aktuelle Rolle zulässigen Preise eines Berliner Liefertags einmalig und wechselt lokal zwischen Tagesmittel und einzelnen Uhrzeiten. Der Regler schaltet in Viertelstundenschritten. Native Stundenpreise bleiben für ihre tatsächliche Laufzeit gültig. Fehlende Intervalle bleiben grau. Die Farbskala der Uhrzeitansicht ist über den Liefertag konstant.
 - `energy_price_map_time` speichert die ergänzenden norwegischen und schwedischen Originalintervalle mit UTC-Beginn und -Ende. Der bestehende Importjob aktualisiert sie gemeinsam mit den Tagesmitteln. Der erste Lauf hat 1.152 Intervalle gespeichert. Ember-Tageswerte erscheinen weiterhin in der Tagesmittelansicht.
 - Geprüft wurden PHP-, JavaScript- und Python-Syntax, die öffentliche HTTP-Ausgabe und der serverseitige Preisabgleich gegen MariaDB, historische Stundenpreise, Datenlücken und die Zeitumstellung mit 92 und 100 Viertelstunden. Rollen `user` und `admin` erhalten dieselben internen Intervalle. Keine UI-Tests oder Testkonten.
+
+## 14.12.2026
+
+### Tag- und Nachtmodus
+
+- Ein gemeinsamer Schalter im Seitenkopf steuert die Darstellung aller Module. `theme.js` wendet vor dem ersten Seitenaufbau die in `localStorage` gespeicherte Auswahl oder die Systemeinstellung an. Änderungen der Systemeinstellung werden bis zur manuellen Auswahl übernommen. Offene Tabs übernehmen gespeicherte Änderungen.
+- Die CSS-Farbwerte gelten für Diagramme, Formulare und Preiskarte. Im Nachtmodus sind die OpenStreetMap-Kacheln abgedunkelt, die Farben der Preiszonen und der Preisskala bleiben vergleichbar.
+- Geprüft wurden PHP-, JavaScript- und CSS-Syntax, die HTTP-Ausgabe aller Module, Systemeinstellung und gespeicherte Auswahl, Änderungen in anderen Tabs, gesperrter Browserspeicher und Textkontraste beider Farbpaletten. Keine UI-Tests oder Testkonten.
+- Die Nachtpalette verwendet neutrale Grautöne für Flächen, Rahmen und Kartenkacheln sowie einen gedämpften Akzent für Links und Schalter. Datenfarben und Tagespalette behalten ihre Werte. CSS-Syntax, Textkontraste und HTTP-Auslieferung des aktualisierten Stylesheets geprüft.

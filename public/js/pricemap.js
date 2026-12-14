@@ -91,7 +91,7 @@ async function showPriceMap(dailyMarkets, subscribe) {
 
     function colorFor(price) {
         if (!Number.isFinite(price)) {
-            return '#b9c1be';
+            return 'var(--map-no-price)';
         }
         const ratio = high === low ? 0.5 : (price - low) / (high - low);
         const start = ratio < 0.5 ? 0 : 1;
@@ -116,7 +116,7 @@ async function showPriceMap(dailyMarkets, subscribe) {
         },
         style(feature) {
             const price = markets[feature.properties.zone]?.price;
-            return { color: '#fff', weight: 1.15, fillColor: colorFor(price), fillOpacity: Number.isFinite(price) ? 0.83 : 0.45 };
+            return { className: 'pricemap-zone', weight: 1.15, fillColor: colorFor(price), fillOpacity: Number.isFinite(price) ? 0.83 : 0.45 };
         },
         onEachFeature(feature, layer) {
             const market = markets[feature.properties.zone];
@@ -130,8 +130,6 @@ async function showPriceMap(dailyMarkets, subscribe) {
             const source = document.createElement('small');
             popup.append(title, value, source);
             layer.bindPopup(popup);
-            layer.on('mouseover', () => layer.setStyle({ color: '#284438', weight: 1.7 }));
-            layer.on('mouseout', () => marketLayer.resetStyle(layer));
 
             const [longitude, latitude] = feature.properties.label;
             const label = document.createElement('span');

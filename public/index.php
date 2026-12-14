@@ -12,6 +12,7 @@ $moduleContent = ob_get_clean();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= View::e(Modules::titel($modulKey)) ?> · Energiemix</title>
+    <script src="<?= View::asset('js/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= View::asset('css/styles.css') ?>">
     <?php if ($modulKey === 'pricemap'): ?>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
@@ -42,6 +43,10 @@ $moduleContent = ob_get_clean();
                 <?php else: ?>
                     <a href="/?modul=anmeldung" <?= $modulKey === 'anmeldung' ? 'aria-current="page"' : '' ?>>Anmelden</a>
                 <?php endif; ?>
+                <label class="theme-switch" id="theme-switch" hidden>
+                    <input type="checkbox" role="switch" id="night-mode">
+                    <span>Nachtmodus</span>
+                </label>
             </nav>
         </div>
     </header>
