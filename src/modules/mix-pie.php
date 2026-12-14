@@ -14,63 +14,63 @@ foreach ($mix['shares'] ?? [] as $share) {
 }
 ?>
 <div class="mix">
+    <figure class="figure">
+        <div class="pie" aria-hidden="true"
+            style="--slices: <?= View::e(implode(', ', $stops)) ?>"></div>
+        <figcaption class="total">
+            <strong><?= View::decimal($mix['total']) ?> <span>GWh</span></strong>
+            <span><?= View::e($mixTotalLabel ?? 'Stromerzeugung gesamt') ?></span>
+        </figcaption>
+    </figure>
+
     <div>
-        <figure class="figure">
-            <div class="pie" aria-hidden="true"
-                style="--slices: <?= View::e(implode(', ', $stops)) ?>"></div>
-            <figcaption class="total">
-                <strong><?= View::decimal($mix['total']) ?> <span>GWh</span></strong>
-                <span><?= View::e($mixTotalLabel ?? 'Stromerzeugung gesamt') ?></span>
-            </figcaption>
-        </figure>
+        <table<?= $hasGroups ? ' data-expand-groups' : '' ?>>
+            <thead>
+                <tr>
+                    <th scope="col">Energieträger</th>
+                    <th scope="col">GWh</th>
+                    <th scope="col">Anteil</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($mix['shares'] as $index => $share): ?>
+                    <?php
+                    $members = $share['members'] ?? [];
+                    $memberIds = array_map(static fn (int $member): string => "mix-group-$index-$member", array_keys($members));
+                    ?>
+                    <tr<?= $members === [] ? '' : ' class="mix-group-row"' ?>>
+                        <th scope="row">
+                            <?php if ($members !== []): ?>
+                                <button type="button" class="mix-group-toggle" aria-expanded="false"
+                                    aria-controls="<?= implode(' ', $memberIds) ?>">
+                                    <span class="swatch" aria-hidden="true" style="--tone: <?= $share['color'] ?>"></span>
+                                    <?= View::e($share['label']) ?>
+                                </button>
+                            <?php else: ?>
+                                <span class="swatch" aria-hidden="true" style="--tone: <?= $share['color'] ?>"></span>
+                                <?= View::e($share['label']) ?>
+                            <?php endif; ?>
+                        </th>
+                        <td><?= View::e($displayAmount($share['gwh'])) ?></td>
+                        <td><?= View::e($displayAmount($share['percent'])) ?>&nbsp;%</td>
+                    </tr>
+                    <?php foreach ($members as $memberIndex => $member): ?>
+                        <tr class="mix-group-member" id="<?= $memberIds[$memberIndex] ?>" hidden>
+                            <th scope="row">
+                                <span class="swatch" aria-hidden="true" style="--tone: <?= $member['color'] ?>"></span>
+                                <?= View::e($member['label']) ?>
+                            </th>
+                            <td><?= View::e($displayAmount($member['gwh'])) ?></td>
+                            <td><?= View::e($displayAmount($member['percent'])) ?>&nbsp;%</td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
         <?php if (isset($mix['indicators'])): ?>
             <?php require __DIR__ . '/mix-indicators.php'; ?>
         <?php endif; ?>
     </div>
-
-    <table<?= $hasGroups ? ' data-expand-groups' : '' ?>>
-        <thead>
-            <tr>
-                <th scope="col">Energieträger</th>
-                <th scope="col">GWh</th>
-                <th scope="col">Anteil</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php foreach ($mix['shares'] as $index => $share): ?>
-                <?php
-                $members = $share['members'] ?? [];
-                $memberIds = array_map(static fn (int $member): string => "mix-group-$index-$member", array_keys($members));
-                ?>
-                <tr<?= $members === [] ? '' : ' class="mix-group-row"' ?>>
-                    <th scope="row">
-                        <?php if ($members !== []): ?>
-                            <button type="button" class="mix-group-toggle" aria-expanded="false"
-                                aria-controls="<?= implode(' ', $memberIds) ?>">
-                                <span class="swatch" aria-hidden="true" style="--tone: <?= $share['color'] ?>"></span>
-                                <?= View::e($share['label']) ?>
-                            </button>
-                        <?php else: ?>
-                            <span class="swatch" aria-hidden="true" style="--tone: <?= $share['color'] ?>"></span>
-                            <?= View::e($share['label']) ?>
-                        <?php endif; ?>
-                    </th>
-                    <td><?= View::e($displayAmount($share['gwh'])) ?></td>
-                    <td><?= View::e($displayAmount($share['percent'])) ?>&nbsp;%</td>
-                </tr>
-                <?php foreach ($members as $memberIndex => $member): ?>
-                    <tr class="mix-group-member" id="<?= $memberIds[$memberIndex] ?>" hidden>
-                        <th scope="row">
-                            <span class="swatch" aria-hidden="true" style="--tone: <?= $member['color'] ?>"></span>
-                            <?= View::e($member['label']) ?>
-                        </th>
-                        <td><?= View::e($displayAmount($member['gwh'])) ?></td>
-                        <td><?= View::e($displayAmount($member['percent'])) ?>&nbsp;%</td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endforeach; ?>
-        </tbody>
-    </table>
 </div>
 <?php if ($hasGroups): ?>
     <script src="<?= View::asset('js/mix-groups.js') ?>" defer></script>

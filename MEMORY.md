@@ -192,3 +192,8 @@
 
 - Der gemeinsame Seitenkopf bleibt mit `position: sticky` am oberen Fensterrand. Er bleibt im Dokumentfluss, damit auch die mehrzeilige Navigation auf schmalen Bildschirmen ihren Platz behält. Der deckende Hintergrund folgt dem Tag- oder Nachtmodus. Der Seitenkopf liegt über den Kartenebenen von Leaflet.
 - CSS-Syntax und HTTP-Auslieferung im Tagesmix und in der Preiskarte geprüft. Keine UI-Tests oder Testkonten.
+
+### Zusatzwerte unter den Energieträgern
+
+- Die gemeinsame Tortenvorlage platziert die Zusatzwerte in allen vier Mixmodulen direkt unter der Energieträgertabelle. Das Tortendiagramm belegt die andere Spalte, bei schmalen Bildschirmen steht es vor der Tabelle.
+- PHP-Syntax und die HTML-Reihenfolge aller vier Module mit jeweils sechs Zusatzwerten geprüft. Keine UI-Tests oder Testkonten.
