@@ -63,19 +63,6 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         <h1>Strommix Deutschland</h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>
     </div>
-
-    <form method="get" class="date-form">
-        <input type="hidden" name="modul" value="tagesmix">
-        <input type="hidden" name="view" value="<?= $chartView ?>">
-        <input type="hidden" name="unit" value="<?= $barMetric ?>">
-        <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
-        <label for="day">Kalendertag</label>
-        <div class="date-controls">
-            <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
-                max="<?= $today->format('Y-m-d') ?>" required>
-            <button type="submit">Anzeigen</button>
-        </div>
-    </form>
 </header>
 
 <section class="panel" aria-labelledby="day-heading">
@@ -95,12 +82,26 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
                 </p>
             <?php endif; ?>
         </div>
-        <?php if ($error === null && $hasChartData): ?>
-            <?php
-            $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric] + $priceQuery;
-            require __DIR__ . '/mix-views.php';
-            ?>
-        <?php endif; ?>
+        <div class="mix-header-controls">
+            <?php if ($error === null && $hasChartData): ?>
+                <?php
+                $chartQuery = ['modul' => 'tagesmix', 'date' => $date, 'unit' => $barMetric] + $priceQuery;
+                require __DIR__ . '/mix-views.php';
+                ?>
+            <?php endif; ?>
+            <form method="get" class="date-form">
+                <input type="hidden" name="modul" value="tagesmix">
+                <input type="hidden" name="view" value="<?= $chartView ?>">
+                <input type="hidden" name="unit" value="<?= $barMetric ?>">
+                <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
+                <label for="day">Kalendertag</label>
+                <div class="date-controls">
+                    <input type="date" name="date" id="day" value="<?= View::e($date) ?>"
+                        max="<?= $today->format('Y-m-d') ?>" required>
+                    <button type="submit">Anzeigen</button>
+                </div>
+            </form>
+        </div>
     </header>
 
     <?php if ($error !== null): ?>

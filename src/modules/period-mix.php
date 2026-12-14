@@ -97,25 +97,6 @@ $sources = array_column($periodMix['shares'], null, 'label');
         <h1><?= View::e(Modules::titel($modulKey)) ?></h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>
     </div>
-    <?php if (!$isAll): ?>
-        <form method="get" class="date-form">
-            <input type="hidden" name="modul" value="<?= View::e($modulKey) ?>">
-            <input type="hidden" name="view" value="<?= $chartView ?>">
-            <input type="hidden" name="unit" value="<?= $barMetric ?>">
-            <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
-            <label for="<?= $period ?>"><?= $isYear ? 'Kalenderjahr' : 'Kalendermonat' ?></label>
-            <div class="date-controls">
-                <?php if ($isYear): ?>
-                    <input type="text" inputmode="numeric" id="year" name="year" value="<?= $periodValue ?>"
-                        placeholder="JJJJ" pattern="[0-9]{4}" maxlength="4" size="6" required>
-                <?php else: ?>
-                    <input type="month" id="month" name="month" value="<?= $periodValue ?>"
-                        max="<?= $current->format('Y-m') ?>" placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}" required>
-                <?php endif; ?>
-                <button type="submit">Anzeigen</button>
-            </div>
-        </form>
-    <?php endif; ?>
 </header>
 
 <section class="panel" aria-labelledby="period-heading">
@@ -126,12 +107,33 @@ $sources = array_column($periodMix['shares'], null, 'label');
                 <p class="status"><?= $storedDays ?> von <?= $daysInPeriod ?> Tagen mit Daten</p>
             <?php endif; ?>
         </div>
-        <?php if ($error === null && $columnMixes !== []): ?>
-            <?php
-            $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery;
-            require __DIR__ . '/mix-views.php';
-            ?>
-        <?php endif; ?>
+        <div class="mix-header-controls">
+            <?php if ($error === null && $columnMixes !== []): ?>
+                <?php
+                $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery;
+                require __DIR__ . '/mix-views.php';
+                ?>
+            <?php endif; ?>
+            <?php if (!$isAll): ?>
+                <form method="get" class="date-form">
+                    <input type="hidden" name="modul" value="<?= View::e($modulKey) ?>">
+                    <input type="hidden" name="view" value="<?= $chartView ?>">
+                    <input type="hidden" name="unit" value="<?= $barMetric ?>">
+                    <?php if ($showPrice): ?><input type="hidden" name="price" value="1"><?php endif; ?>
+                    <label for="<?= $period ?>"><?= $isYear ? 'Kalenderjahr' : 'Kalendermonat' ?></label>
+                    <div class="date-controls">
+                        <?php if ($isYear): ?>
+                            <input type="text" inputmode="numeric" id="year" name="year" value="<?= $periodValue ?>"
+                                placeholder="JJJJ" pattern="[0-9]{4}" maxlength="4" size="6" required>
+                        <?php else: ?>
+                            <input type="month" id="month" name="month" value="<?= $periodValue ?>"
+                                max="<?= $current->format('Y-m') ?>" placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}" required>
+                        <?php endif; ?>
+                        <button type="submit">Anzeigen</button>
+                    </div>
+                </form>
+            <?php endif; ?>
+        </div>
     </header>
 
     <?php if ($error !== null): ?>

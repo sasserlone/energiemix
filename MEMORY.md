@@ -197,3 +197,8 @@
 
 - Die gemeinsame Tortenvorlage platziert die Zusatzwerte in allen vier Mixmodulen direkt unter der Energieträgertabelle. Das Tortendiagramm belegt die andere Spalte, bei schmalen Bildschirmen steht es vor der Tabelle.
 - PHP-Syntax und die HTML-Reihenfolge aller vier Module mit jeweils sechs Zusatzwerten geprüft. Keine UI-Tests oder Testkonten.
+
+### Zeitraumwahl neben dem Diagrammumschalter
+
+- Kalenderdatum, Monat und Jahr stehen im Tages-, Monats- und Jahresmix direkt hinter dem Diagrammumschalter. Bei wenig Platz bricht das Formular in die nächste Zeile um. Der Gesamtmix umfasst weiterhin alle importierten Jahre.
+- PHP- und CSS-Syntax sowie HTTP-Ausgabe aller vier Module geprüft. Die Formulare behalten Diagrammtyp, Einheit und Preiseinblendung bei und bleiben bei ungültigen oder leeren Zeiträumen erreichbar. Keine UI-Tests oder Testkonten.

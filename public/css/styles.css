@@ -110,6 +110,16 @@ button { border-color: var(--green); color: var(--on-green); background: var(--g
     border-bottom: 1px solid var(--line);
 }
 
+.mix-header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 0.65rem 1rem;
+    min-width: 0;
+    margin-inline-start: auto;
+}
+
 h2 { font-size: 1.15rem; }
 .status, .source { color: var(--muted); font-size: 0.875rem; }
 
