@@ -82,7 +82,7 @@ if ($series !== []) {
     }
 }
 ?>
-<header class="intro">
+<header class="intro intro-compact">
     <div><h1>Stromhandel Deutschland</h1><p>Geplante Stromimporte und Stromexporte über die deutschen Grenzen</p></div>
 </header>
 

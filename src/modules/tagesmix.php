@@ -59,7 +59,7 @@ $date = $day->format('Y-m-d');
 $mixReference = $day;
 $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
 ?>
-<header class="intro">
+<header class="intro intro-compact">
     <div>
         <h1><?= View::e(Modules::titel($modulKey)) ?></h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>

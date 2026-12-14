@@ -76,6 +76,8 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 ## Darstellung
 
+Strommix, Stromhandel und Preiskarte verwenden denselben kompakten Kopfbereich mit einheitlicher Titelgröße und denselben Abständen.
+
 Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterrand sichtbar. Das Sonne-Mond-Symbol wechselt für alle Module zwischen Tag- und Nachtmodus, einschließlich Diagrammen, Formularen und Preiskarte. Im Nachtmodus sind die Flächen und Kartenkacheln grau. Die Diagramme und die Preiszonen behalten ihre Datenfarben. Ohne eigene Auswahl gilt die Systemeinstellung für helle oder dunkle Darstellung. Eine manuelle Auswahl wird lokal im Browser gespeichert und für weitere Seiten übernommen.
 
 ## Module

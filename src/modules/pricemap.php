@@ -84,7 +84,7 @@ uasort($values, static fn (array $a, array $b): int => ($a['price'] ?? INF) <=> 
 $available = array_filter(array_column($values, 'price'), 'is_float');
 $formatPrice = static fn (float $price): string => number_format($price, 2, ',', '.');
 ?>
-<header class="intro">
+<header class="intro intro-compact">
     <div>
         <h1>Strompreiskarte</h1>
         <p>Europäische Day-Ahead-Preise je Gebotszone</p>

@@ -93,7 +93,7 @@ $columns = $isAll ? (int) $selected->diff($next)->format('%y') : ($isYear ? 12 :
 $periodMix = EnergyMix::summarize($periodTotals, $sourceGroups);
 $sources = array_column($periodMix['shares'], null, 'label');
 ?>
-<header class="intro">
+<header class="intro intro-compact">
     <div>
         <h1><?= View::e(Modules::titel($modulKey)) ?></h1>
         <p>Öffentliche Nettostromerzeugung nach Energieträger</p>

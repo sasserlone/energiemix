@@ -241,3 +241,9 @@
 
 - Das gemeinsame Formular zeigt links und rechts der Zeiteingabe Lucide-Chevrons mit Tooltips. Sie wechseln um einen Tag, Monat oder ein Jahr und behalten Diagrammtyp, Einheit und Preiseinblendung bei. Links in zukünftige Zeiträume sind deaktiviert. Die Feather-abgeleiteten Symbole ergänzen den lokalen SVG-Sprite mit MIT-Lizenzhinweis.
 - PHP- und CSS-Syntax, SVG-Auslieferung, Schaltjahr, Monats- und Jahreswechsel sowie die deaktivierte Vorwärtsnavigation für den aktuellen Monat und das aktuelle Jahr geprüft. Keine UI-Tests oder Testkonten.
+
+### Kompakter Titel im Strommix
+
+- Alle vier Strommix-Ansichten verwenden einen kleineren Titel und geringere vertikale Abstände zur Hauptnavigation und Bedienleiste.
+- PHP- und CSS-Syntax sowie HTTP-Ausgabe aller vier Ansichten geprüft. Keine UI-Tests oder Testkonten.
+- Stromhandel und Preiskarte verwenden mit `intro-compact` dieselbe Titelgröße und dieselben Abstände wie der Strommix. PHP- und CSS-Syntax sowie die gemeinsame Stylesheet-Auslieferung geprüft.
