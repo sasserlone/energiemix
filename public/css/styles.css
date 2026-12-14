@@ -613,6 +613,28 @@ a.period-column time { font-weight: 650; }
     white-space: nowrap;
 }
 
+.trade-figure {
+    --trade-import: light-dark(#167768, #61c5ae);
+    --trade-export: light-dark(#b8642c, #ed9b59);
+}
+
+.trade-columns::after {
+    position: absolute;
+    inset: calc(var(--plot-height) / 2) 0 auto;
+    height: 1px;
+    background: var(--muted);
+    pointer-events: none;
+    content: "";
+}
+
+.trade-bar { position: relative; display: block; height: var(--plot-height); }
+.trade-bar > span { position: absolute; inset-inline: 0; height: var(--size); }
+.trade-import { background: var(--trade-import); }
+.trade-export { background: var(--trade-export); }
+.trade-bar .trade-import { bottom: 50%; }
+.trade-bar .trade-export { top: 50%; }
+.trade-bar .trade-missing-marker { inset: calc(50% - 1px) 25% auto; height: 2px; background: var(--missing-mark); z-index: 1; }
+
 .pricemap-scale {
     display: flex;
     align-items: center;

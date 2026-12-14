@@ -26,6 +26,7 @@ $moduleContent = ob_get_clean();
             <a class="brand" href="/">Energiemix</a>
             <nav class="site-nav" aria-label="Hauptnavigation">
                 <a href="/?modul=strommix" <?= $modulKey === 'strommix' ? 'aria-current="page"' : '' ?>>Strommix</a>
+                <a href="/?modul=stromhandel" <?= $modulKey === 'stromhandel' ? 'aria-current="page"' : '' ?>>Stromhandel</a>
                 <a href="/?modul=pricemap" <?= $modulKey === 'pricemap' ? 'aria-current="page"' : '' ?>>Preiskarte</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>

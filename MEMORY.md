@@ -218,3 +218,9 @@
 
 - Monats-, Jahres- und Gesamtmix zeigen den Zeitraum und die Zahl der Tage mit Daten in derselben kleinen Statuszeile unter dem Diagramm wie der Tagesmix.
 - PHP- und CSS-Syntax und die HTML-Reihenfolge von Torte, Balken und Fläche in allen vier Ansichten geprüft. Keine UI-Tests oder Testkonten.
+
+### Modul Stromhandel
+
+- `stromhandel` zeigt geplante kommerzielle Ein- und Ausfuhren Deutschlands in GWh. Tageshandel zeigt Stunden, Monatshandel Tage, Jahreshandel Monate und Gesamthandel Jahre. Der Import steht oberhalb der Nulllinie, der Export darunter. Links führen in feinere Zeiträume. Zeitumstellung, unvollständige und fehlende Zeiträume sind berücksichtigt.
+- `energy_trade_import.py` liest die Grenzwerte aus Energy-Charts `/v2/cbet`, trennt die Richtungen pro Grenze und speichert Intervall- und Tagessummen atomar in `energy_trade_time` und `energy_trade_day`. Der bestehende Job aktualisiert den Stromhandel. Der Erstlauf speicherte 4.366 Tage vom 01.01.2015 bis 14.12.2026 mit 419.132 Intervallen. Beide Tabellen ergaben übereinstimmende Import- und Exportsummen.
+- PHP-, Python- und CSS-Syntax, die vier HTTP-Ansichten, 23- und 25-Stunden-Tage, ungültige Datumsangaben, gleichzeitigen Import und Export, Nullwerte und Grenzwertlücken geprüft. Keine UI-Tests oder Testkonten.

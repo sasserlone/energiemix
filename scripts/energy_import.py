@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 import pymysql
 from energy_price_import import sync_prices
+from energy_trade_import import sync_trade
 from price_map_import import sync_price_map
 
 
@@ -306,7 +307,7 @@ def sync(connection, end=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap"))
+    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade"))
     command = parser.parse_args().command
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
@@ -320,6 +321,10 @@ def main():
                 (STATE_DIR / "import.request").unlink(missing_ok=True)
                 sync(connection)
                 try:
+                    sync_trade(connection, fetch_json)
+                except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
+                    logging.error("Stromhandelsimport fehlgeschlagen: %s", error)
+                try:
                     sync_price_map(connection)
                 except (RuntimeError, pymysql.MySQLError) as error:
                     logging.error("Preiskartenimport fehlgeschlagen: %s", error)
@@ -328,6 +333,8 @@ def main():
                 migrate(connection)
             elif command == "sync-pricemap":
                 sync_price_map(connection)
+            elif command == "sync-trade":
+                sync_trade(connection, fetch_json)
             else:
                 backfill_indicators(connection)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:

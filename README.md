@@ -27,6 +27,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    sudo mariadb energiemix < database/energy_source_group.sql
    sudo mariadb energiemix < database/energy_price.sql
    sudo mariadb energiemix < database/energy_price_map.sql
+   sudo mariadb energiemix < database/energy_trade.sql
    ```
 
    Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
@@ -36,6 +37,8 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    Für den Preisimport benötigt das Dienstkonto SELECT, INSERT, UPDATE und DELETE auf `energy_price_time`. Auf `energy_price_day` und `energy_price_import` benötigt es SELECT, INSERT und UPDATE. Bei bestehenden Installationen das Preisschema und die Rechte vor dem ersten Lauf des aktualisierten Jobs einrichten.
 
    Für die zusätzlichen Preise der Preiskarte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `energy_price_map_day` sowie SELECT, INSERT und DELETE auf `energy_price_map_time`. Der bestehende Job aktualisiert die Tabellen. Für den gezielten Erstimport kann `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-pricemap` ausgeführt werden.
+
+   Für den Stromhandel braucht das Dienstkonto SELECT, INSERT und DELETE auf `energy_trade_time` sowie SELECT, INSERT und UPDATE auf `energy_trade_day`. Der bestehende Job aktualisiert den Stromhandel. Ein gezielter Erstlauf ist mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-trade` möglich.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -80,6 +83,7 @@ Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterran
 | Modul | Aufruf | Funktion |
 | --- | --- | --- |
 | Strommix | `/` oder `/?modul=strommix` | Öffentliche Übersicht mit vier Umschaltern für Tagesmix, Monatsmix, Jahresmix und Gesamtmix im Diagrammbereich. Die Ansichten bieten Torte, Balken und Flächen. |
+| Stromhandel | `/?modul=stromhandel` | Öffentliche Darstellung deutscher Stromimporte und Stromexporte in GWh mit Tages-, Monats-, Jahres- und Gesamtansicht. |
 | Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit Day-Ahead-Tagesmitteln, Zeitregler und Preistabelle in €/MWh für den gewählten Liefertag. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
@@ -112,6 +116,12 @@ Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiem
 `energy_source_day` hält je Berliner Kalendertag die Intervalllänge, die Erzeugungssummen in GWh und Summen und Messwertzahlen der Zusatzreihen. Der Job schreibt Messzeilen und Tagessummen atomar. Er übernimmt nur Tage mit Erzeugungsdaten für alle erwarteten Intervalle. An Tagen der Zeitumstellung werden bei 15-Minuten-Daten 92 oder 100 Intervalle erwartet. `historical_data` bleibt als Migrationsquelle erhalten.
 
 Der Job läuft täglich um 03:15 Uhr in der Zeitzone Europe/Berlin. Er ergänzt fehlende abgeschlossene Tage seit dem letzten gespeicherten Datum und prüft zusätzlich die letzten sieben abgeschlossenen Tage. Bei leerer Datenbank beginnt er am 02.01.2015. Pro API-Aufruf verarbeitet er bis zu zwei Jahre. Bei HTTP 429 wartet er mindestens 60 Sekunden und berücksichtigt einen höheren `Retry-After`-Wert. Das Protokoll liegt unter `/var/lib/energiemix/import.log`.
+
+### Stromhandel
+
+Das Modul Stromhandel liest geplante kommerzielle Stromflüsse aus dem Energy-Charts-Endpunkt `/v2/cbet`. Der Importjob trennt pro Messintervall positive und negative Werte je Grenze, rechnet GW mit der Intervalllänge in GWh um und summiert beide Richtungen separat. `energy_trade_time` speichert die Intervallwerte in UTC. `energy_trade_day` speichert die Berliner Tagesmengen und die Zeitabdeckung. Der Erstimport beginnt am 01.01.2015. Folgeläufe ergänzen neue Daten und aktualisieren die letzten sieben Tage einschließlich des laufenden Tages.
+
+Der Tageshandel zeigt Stunden, der Monatshandel Tage, der Jahreshandel Monate und der Gesamthandel Jahre. Im Diagramm steht der Import über und der Export unter der Nulllinie. Die Werte einzelner Balken verlinken auf die feinere Ansicht. Fehlende und unvollständige Zeiträume sind markiert. Der Tageshandel öffnet den neuesten verfügbaren Tag.
 
 ### Börsenstrompreise
 
