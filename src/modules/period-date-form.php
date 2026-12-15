@@ -27,13 +27,14 @@ $dateArrow = static function (string $icon, string $label, DateTimeImmutable $ta
     <?php endforeach; ?>
     <label for="<?= $fieldId ?>"><?= $fieldLabel ?></label>
     <div class="mix-date-step">
-        <?php $dateArrow('chevron-left', $previousLabel, $previous, (int) $previous->format('Y') > 0); ?>
+        <?php $dateArrow('chevron-left', $previousLabel, $previous, (int) $previous->format('Y') > 0 && (!isset($dateMinimum) || $previous >= $dateMinimum)); ?>
         <?php if ($dateField === 'year'): ?>
             <input type="text" inputmode="numeric" id="year" name="year" value="<?= $dateReference->format('Y') ?>"
                 placeholder="JJJJ" pattern="[0-9]{4}" maxlength="4" size="6" required>
         <?php else: ?>
             <input type="<?= $dateField ?>" id="<?= $fieldId ?>" name="<?= $dateField ?>" value="<?= $dateReference->format($dateFormat) ?>"
-                max="<?= $dateLimit->format($dateFormat) ?>"<?php if ($dateField === 'month'): ?> placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}"<?php endif; ?> required>
+                <?php if (isset($dateMinimum)): ?>min="<?= $dateMinimum->format($dateFormat) ?>" <?php endif; ?>max="<?= $dateLimit->format($dateFormat) ?>"
+                <?php if ($dateField === 'month'): ?>placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}" <?php endif; ?>required>
         <?php endif; ?>
         <?php $dateArrow('chevron-right', $nextLabel, $nextPeriod, $nextPeriod <= $dateLimit); ?>
     </div>

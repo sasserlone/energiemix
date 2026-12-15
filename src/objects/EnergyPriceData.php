@@ -5,6 +5,7 @@ declare(strict_types=1);
 final class EnergyPriceData
 {
     public const ZONE_CHANGE = '2018-10-01';
+    public const ITALY_ZONE_CHANGE = '2021-01-01';
     public const MAP_SLOT_SECONDS = 900;
     public const PUBLIC_ZONES = [
         'AT' => 'Österreich', 'BE' => 'Belgien', 'CH' => 'Schweiz', 'CZ' => 'Tschechien',
@@ -45,6 +46,53 @@ final class EnergyPriceData
             $prices[$row['kurzel']] = ['price' => (float) $row['price'], 'source' => $row['source']];
         }
         return $prices;
+    }
+
+    /** @return array<string, array<string, array{amount: float, minutes: int, sources: list<string>}>> */
+    public function mapPeriodPrices(DateTimeImmutable $start, DateTimeImmutable $end, int $keyLength, array $zones, bool $internal, bool $supplemental = true): array
+    {
+        $allowed = $internal ? $zones : array_values(array_intersect($zones, array_keys(self::PUBLIC_ZONES)));
+        $placeholders = implode(', ', array_fill(0, count($allowed), '?'));
+        $bounds = [$start->format('Y-m-d'), $end->format('Y-m-d')];
+        $primary = "SELECT d.data_date, d.kurzel, d.price, d.priced_minutes AS minutes, 'primary' AS source
+                    FROM energy_price_day d
+                    JOIN energy_price_import i ON i.kurzel = d.kurzel AND i.currency = 'EUR'
+                    WHERE d.data_date >= ? AND d.data_date < ? AND d.priced_minutes > 0
+                      AND d.kurzel IN ($placeholders)
+                      AND (d.kurzel <> 'DE-AT-LU' OR d.data_date < ?)
+                      AND (d.kurzel NOT IN ('AT', 'DE-LU') OR d.data_date >= ?)
+                      AND (d.kurzel <> 'IT-Calabria' OR d.data_date >= ?)";
+        $params = [...$bounds, ...$allowed, self::ZONE_CHANGE, self::ZONE_CHANGE, self::ITALY_ZONE_CHANGE];
+        if ($supplemental) {
+            $zonePlaceholders = implode(', ', array_fill(0, count($zones), '?'));
+            // Use the supplemental daily value only where an eligible primary value is missing.
+            $primary = "WITH primary_prices AS ($primary)
+                        SELECT * FROM primary_prices
+                        UNION ALL
+                        SELECT m.data_date, m.kurzel, m.price, 1440, m.source
+                        FROM energy_price_map_day m
+                        LEFT JOIN primary_prices p ON p.data_date = m.data_date AND p.kurzel = m.kurzel
+                        WHERE m.data_date >= ? AND m.data_date < ? AND m.kurzel IN ($zonePlaceholders)
+                          AND p.kurzel IS NULL";
+            $params = [...$params, ...$bounds, ...$zones];
+        }
+        $query = $this->pdo->prepare(
+            "SELECT LEFT(data_date, ?) AS period, kurzel, source, SUM(price * minutes) AS amount, SUM(minutes) AS minutes
+             FROM ($primary) prices GROUP BY period, kurzel, source"
+        );
+        $query->execute([$keyLength, ...$params]);
+        $periods = [];
+        foreach ($query as $row) {
+            $zone = $row['kurzel'];
+            $source = $row['source'] === 'primary' ? (isset(self::PUBLIC_ZONES[$zone]) ? 'smard' : 'internal') : $row['source'];
+            $bucket = &$periods[$row['period']][$zone];
+            $bucket ??= ['amount' => 0.0, 'minutes' => 0, 'sources' => []];
+            $bucket['amount'] += (float) $row['amount'];
+            $bucket['minutes'] += (int) $row['minutes'];
+            $bucket['sources'][] = $source;
+            unset($bucket);
+        }
+        return $periods;
     }
 
     /** @return array<string, array{source: string, prices: array<int, float>}> */

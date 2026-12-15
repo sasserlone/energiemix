@@ -263,3 +263,9 @@
 
 - Die gemeinsame Zeitauswahl lädt Tag, Monat oder Jahr nach einer bestätigten Änderung über das Formular neu. Die Schaltfläche „Anzeigen“ entfällt in beiden Modulen. Diagrammeinstellungen und Zeitraum-Pfeile bleiben erhalten.
 - PHP-, JavaScript- und CSS-Syntax, den Aufruf beim Änderungsereignis mit Node.js und die HTTP-Ausgabe aller acht Ansichten sowie der Preiskarte geprüft.
+
+### Zeitintervalle der Preiskarte
+
+- Die Intervallwahl über der Preisüberschrift bietet Tag, Monat, Jahr und Gesamt. Der Regler schaltet zwischen Viertelstunden, Tages-, Monats- oder Jahresmitteln. Die erste Position zeigt das Mittel für den ausgewählten Zeitraum. Tag, Monat und Jahr verwenden die gemeinsame Zeitauswahl mit Pfeilen.
+- Die Periodenmittel basieren auf den gespeicherten Tagespreisen und gewichten die verfügbaren Werte nach bepreisten Minuten. Ergänzende Tagesmittel füllen Lücken. Die Rollen- und Währungsfilter gelten auch für die aggregierten Werte. Karte und Tabelle berücksichtigen die historischen Gebotszonen beim Wechsel der Reglerposition.
+- PHP- und JavaScript-Syntax, Reglerlogik mit Node.js, die vier HTTP-Ansichten samt Schaltjahr, Zeitumstellung und Gebotszonenwechsel sowie Gewichtung, Quellenvorrang und Filter per Datenbankabgleich geprüft.
