@@ -6,14 +6,20 @@ require_once __DIR__ . '/../objects/EnergyMix.php';
 require_once __DIR__ . '/../objects/EnergyTradeData.php';
 
 $variants = [
-    'tageshandel' => ['Tageshandel', 'date', 'Y-m-d', 'Stunde'],
-    'monatshandel' => ['Monatshandel', 'month', 'Y-m', 'Tag'],
-    'jahreshandel' => ['Jahreshandel', 'year', 'Y', 'Monat'],
-    'gesamthandel' => ['Gesamthandel', null, null, 'Jahr'],
+    'tageshandel' => ['Tag', 'Tageshandel', 'date', 'Y-m-d', 'Stunde'],
+    'monatshandel' => ['Monat', 'Monatshandel', 'month', 'Y-m', 'Tag'],
+    'jahreshandel' => ['Jahr', 'Jahreshandel', 'year', 'Y', 'Monat'],
+    'gesamthandel' => ['Gesamt', 'Gesamthandel', null, null, 'Jahr'],
 ];
 $requestedVariant = $_GET['trade'] ?? null;
 $variant = is_string($requestedVariant) && isset($variants[$requestedVariant]) ? $requestedVariant : 'tageshandel';
-[$variantLabel, $field, $dateFormat, $unit] = $variants[$variant];
+[, $variantLabel, $field, $dateFormat, $unit] = $variants[$variant];
+$chartControlLabel = 'Charts';
+$chartViews = ['bars' => ['Balkendiagramm', 'chart-column'], 'line' => ['Liniendiagramm', 'chart-line'], 'pie' => ['Tortendiagramm', 'chart-pie']];
+$requestedView = $_GET['view'] ?? null;
+$chartView = is_string($requestedView) && isset($chartViews[$requestedView]) ? $requestedView : 'bars';
+$tradeRoute = ['modul' => 'stromhandel'];
+$viewQuery = ['view' => $chartView];
 $berlin = new DateTimeZone('Europe/Berlin');
 $today = new DateTimeImmutable('today', $berlin);
 $months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -73,9 +79,9 @@ if ($series !== []) {
         $minutes = intdiv($next->getTimestamp() - $column->getTimestamp(), 60);
         $partial = $data !== null && $data['minutes'] < $minutes;
         $href = $data === null ? null : match ($field) {
-            null => '/?' . http_build_query(['modul' => 'stromhandel', 'trade' => 'jahreshandel', 'year' => $key]),
-            'year' => '/?' . http_build_query(['modul' => 'stromhandel', 'trade' => 'monatshandel', 'month' => $key]),
-            'month' => '/?' . http_build_query(['modul' => 'stromhandel', 'trade' => 'tageshandel', 'date' => $key]),
+            null => '/?' . http_build_query($tradeRoute + ['trade' => 'jahreshandel', 'year' => $key] + $viewQuery),
+            'year' => '/?' . http_build_query($tradeRoute + ['trade' => 'monatshandel', 'month' => $key] + $viewQuery),
+            'month' => '/?' . http_build_query($tradeRoute + ['trade' => 'tageshandel', 'date' => $key] + $viewQuery),
             default => null,
         };
         $columns[] = ['label' => $label . ($partial ? '*' : ''), 'name' => $name, 'data' => $data, 'partial' => $partial, 'href' => $href];
@@ -87,33 +93,32 @@ if ($series !== []) {
 </header>
 
 <section class="panel" aria-label="<?= View::e($variantLabel) ?>">
-    <nav class="period-views mix-variants" aria-label="Zeitraum des Stromhandels">
-        <?php foreach ($variants as $key => [$label, $parameter, $format]): ?>
-            <?php $query = ['modul' => 'stromhandel', 'trade' => $key] + ($parameter === null ? [] : [$parameter => $reference->format($format)]); ?>
-            <a href="?<?= View::e(http_build_query($query)) ?>"<?= $key === $variant ? ' aria-current="page"' : '' ?>><?= View::e($label) ?></a>
-        <?php endforeach; ?>
-    </nav>
-    <?php if ($field !== null): ?>
-        <header class="panel-header">
-            <form method="get" class="date-form mix-header-controls">
-                <input type="hidden" name="modul" value="stromhandel">
-                <input type="hidden" name="trade" value="<?= View::e($variant) ?>">
-                <div>
-                    <label for="trade-date"><?= match ($field) { 'date' => 'Kalendertag', 'month' => 'Kalendermonat', default => 'Kalenderjahr' } ?></label>
-                    <div class="date-controls">
-                        <?php if ($field === 'year'): ?>
-                            <input id="trade-date" name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" size="6"
-                                value="<?= $reference->format('Y') ?>" required>
-                        <?php else: ?>
-                            <input id="trade-date" name="<?= $field ?>" type="<?= $field ?>" value="<?= $reference->format($dateFormat) ?>"
-                                max="<?= $today->format($dateFormat) ?>" required>
-                        <?php endif; ?>
-                        <button type="submit">Anzeigen</button>
-                    </div>
-                </div>
-            </form>
-        </header>
-    <?php endif; ?>
+    <header class="panel-header mix-toolbar">
+        <div>
+            <span class="mix-toolbar-label" id="trade-interval-label">Intervall</span>
+            <nav class="period-views" aria-labelledby="trade-interval-label">
+                <?php foreach ($variants as $key => [$label, , $parameter, $format]): ?>
+                    <?php $query = $tradeRoute + ['trade' => $key] + $viewQuery + ($parameter === null ? [] : [$parameter => $reference->format($format)]); ?>
+                    <a href="?<?= View::e(http_build_query($query)) ?>"<?= $key === $variant ? ' aria-current="page"' : '' ?>><?= View::e($label) ?></a>
+                <?php endforeach; ?>
+            </nav>
+        </div>
+        <?php
+        $chartQuery = $tradeRoute + ['trade' => $variant] + ($field === null ? [] : [$field => $reference->format($dateFormat)]);
+        require __DIR__ . '/chart-views.php';
+        if ($field !== null) {
+            $dateField = $field;
+            $dateReference = match ($field) {
+                'year' => $reference->setDate((int) $reference->format('Y'), 1, 1),
+                'month' => $reference->modify('first day of this month'),
+                default => $reference,
+            };
+            $dateLimit = $today;
+            $formQuery = $tradeRoute + ['trade' => $variant] + $viewQuery;
+            require __DIR__ . '/period-date-form.php';
+        }
+        ?>
+    </header>
 
     <?php if ($error !== null): ?>
         <p class="notice" role="alert"><?= View::e($error) ?></p>

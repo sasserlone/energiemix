@@ -121,16 +121,6 @@ button { border-color: var(--green); color: var(--on-green); background: var(--g
     gap: 0.65rem 1rem;
 }
 
-.mix-header-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: 0.65rem 1rem;
-    min-width: 0;
-    margin-inline-start: auto;
-}
-
 h2 { font-size: 1.15rem; }
 .status, .source { color: var(--muted); font-size: 0.875rem; }
 .mix-status { padding: 0 clamp(0.85rem, 3vw, 2rem) 1rem; }
@@ -430,10 +420,8 @@ tbody tr:last-child > * { border-bottom: 0; }
     padding-block: 0;
 }
 
-.mix-toolbar .date-controls :is(input, button) { block-size: var(--mix-control-height); }
-
 .mix-date-step { display: flex; gap: 0.25rem; min-inline-size: 0; }
-.mix-date-step input { min-inline-size: 0; }
+.mix-date-step input { block-size: var(--mix-control-height); min-inline-size: 0; }
 
 .mix-date-arrow {
     display: inline-grid;
@@ -447,11 +435,6 @@ tbody tr:last-child > * { border-bottom: 0; }
 
 .mix-date-arrow:hover { background: var(--control-hover); }
 .mix-date-arrow[aria-disabled="true"] { color: var(--muted); background: var(--paper); opacity: 0.65; }
-
-.mix-variants {
-    width: fit-content;
-    margin: 1rem clamp(0.85rem, 3vw, 2rem) 0;
-}
 
 .period-figure { padding: clamp(0.85rem, 3vw, 2rem); }
 
@@ -669,9 +652,34 @@ a.period-column time { font-weight: 650; }
     --trade-export: light-dark(#b8642c, #ed9b59);
 }
 
+.trade-lines {
+    grid-area: 1 / 2;
+    z-index: 1;
+    width: 100%;
+    height: var(--plot-height);
+    overflow: visible;
+    pointer-events: none;
+}
+
+.trade-lines path {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.trade-line-import { stroke: var(--trade-import); }
+.trade-line-export { stroke: var(--trade-export); }
+.trade-lines .trade-fill-import { fill: var(--trade-import); fill-opacity: 0.24; }
+.trade-lines .trade-fill-export { fill: var(--trade-export); fill-opacity: 0.24; }
+
+.trade-columns { --trade-zero: calc(var(--plot-height) / 2); }
+.trade-columns-positive { --trade-zero: var(--plot-height); }
+
 .trade-columns::after {
     position: absolute;
-    inset: calc(var(--plot-height) / 2) 0 auto;
+    inset: var(--trade-zero) 0 auto;
     height: 1px;
     background: var(--muted);
     pointer-events: none;
@@ -684,7 +692,7 @@ a.period-column time { font-weight: 650; }
 .trade-export { background: var(--trade-export); }
 .trade-bar .trade-import { bottom: 50%; }
 .trade-bar .trade-export { top: 50%; }
-.trade-bar .trade-missing-marker { inset: calc(50% - 1px) 25% auto; height: 2px; background: var(--missing-mark); z-index: 1; }
+.trade-bar .trade-missing-marker { inset: calc(var(--trade-zero) - 1px) 25% auto; height: 2px; background: var(--missing-mark); z-index: 1; }
 
 .pricemap-scale {
     display: flex;

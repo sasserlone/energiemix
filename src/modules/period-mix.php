@@ -106,11 +106,18 @@ $sources = array_column($periodMix['shares'], null, 'label');
         <?php if ($error === null && $columnMixes !== []): ?>
             <?php
             $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery;
-            require __DIR__ . '/mix-views.php';
+            require __DIR__ . '/chart-views.php';
             ?>
         <?php endif; ?>
         <?php if (!$isAll): ?>
-            <?php $mixDateLimit = $current; require __DIR__ . '/mix-date-form.php'; ?>
+            <?php
+            $dateField = $period;
+            $dateFormat = $periodFormat;
+            $dateLimit = $current;
+            $dateReference = $selected;
+            $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+            require __DIR__ . '/period-date-form.php';
+            ?>
         <?php endif; ?>
     </header>
 

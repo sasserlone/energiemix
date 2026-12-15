@@ -72,10 +72,17 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         <?php if ($error === null && $hasChartData): ?>
             <?php
             $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery;
-            require __DIR__ . '/mix-views.php';
+            require __DIR__ . '/chart-views.php';
             ?>
         <?php endif; ?>
-        <?php $mixDateLimit = $today; require __DIR__ . '/mix-date-form.php'; ?>
+        <?php
+        $dateField = 'date';
+        $dateFormat = 'Y-m-d';
+        $dateLimit = $today;
+        $dateReference = $day;
+        $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+        require __DIR__ . '/period-date-form.php';
+        ?>
     </header>
 
     <?php if ($error !== null): ?>

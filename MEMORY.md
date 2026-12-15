@@ -247,3 +247,19 @@
 - Alle vier Strommix-Ansichten verwenden einen kleineren Titel und geringere vertikale Abstände zur Hauptnavigation und Bedienleiste.
 - PHP- und CSS-Syntax sowie HTTP-Ausgabe aller vier Ansichten geprüft. Keine UI-Tests oder Testkonten.
 - Stromhandel und Preiskarte verwenden mit `intro-compact` dieselbe Titelgröße und dieselben Abstände wie der Strommix. PHP- und CSS-Syntax sowie die gemeinsame Stylesheet-Auslieferung geprüft.
+
+### Bedienleiste und Diagrammansichten im Stromhandel
+
+- Die Stromhandel-Leiste zeigt „Intervall“ mit Tag, Monat, Jahr und Gesamt, „Charts“ mit Lucide-Symbolen und anschließend die Zeitauswahl mit Pfeilen. Strommix und Stromhandel teilen die Vorlagen `chart-views.php` und `period-date-form.php`. Intervallwechsel, Datumsnavigation, Formular und Detailverweise behalten die gewählte Handelsansicht bei.
+- Die Linien verwenden dieselbe signierte Skala wie die Balken und unterbrechen bei Lücken. Die Torte zeigt Import und Export als Anteile an der Summe beider Handelsrichtungen.
+- PHP- und CSS-Syntax, alle zwölf HTTP-Kombinationen, Zeitnavigation über den Schalttag, deaktivierte Vorwärtsnavigation, SVG-Auslieferung und Linienkoordinaten bei Lücken geprüft. Keine UI-Tests oder Testkonten.
+
+### Import und Export im Liniendiagramm vergleichen
+
+- Beide Handelsmengen verwenden eine gemeinsame GWh-Skala ab null. Die Fläche zwischen den Linien übernimmt die Farbe der höheren Linie und wechselt am berechneten Schnittpunkt. Bei Datenlücken unterbrechen Linien und Fläche.
+- PHP- und CSS-Syntax, SVG-Koordinaten bei Schnittpunkten, Gleichstand, Lücken und Nullwerten sowie die HTTP-Ausgabe aller vier Linienansichten und der Balken- und Tortenansicht im Jahreshandel geprüft.
+
+### Direkte Zeitauswahl in Strommix und Stromhandel
+
+- Die gemeinsame Zeitauswahl lädt Tag, Monat oder Jahr nach einer bestätigten Änderung über das Formular neu. Die Schaltfläche „Anzeigen“ entfällt in beiden Modulen. Diagrammeinstellungen und Zeitraum-Pfeile bleiben erhalten.
+- PHP-, JavaScript- und CSS-Syntax, den Aufruf beim Änderungsereignis mit Node.js und die HTTP-Ausgabe aller acht Ansichten sowie der Preiskarte geprüft.

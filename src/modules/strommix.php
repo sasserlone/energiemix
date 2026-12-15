@@ -14,5 +14,7 @@ $requestedVariant = is_string($requestedModule) && isset($mixVariants[$requested
 $mixVariant = is_string($requestedVariant) && isset($mixVariants[$requestedVariant]) ? $requestedVariant : 'tagesmix';
 $mixRoute = ['modul' => 'strommix', 'mix' => $mixVariant];
 $period = $mixVariants[$mixVariant]['period'];
+$chartControlLabel = 'Chart';
+$chartViews = ['bars' => ['Balkendiagramm', 'chart-column'], 'area' => ['Flächendiagramm', 'chart-area'], 'pie' => ['Tortendiagramm', 'chart-pie']];
 
 require __DIR__ . ($period === 'date' ? '/tagesmix.php' : '/period-mix.php');
