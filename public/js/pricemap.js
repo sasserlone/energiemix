@@ -5,8 +5,28 @@ const priceMapStatus = document.querySelector('#pricemap-status');
 const formatter = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const axisFormatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 
+function futurePriceRange(steps, now, zones = null) {
+    let first = -1;
+    let last = -1;
+    for (const [index, step] of steps.entries()) {
+        if (step.startsAt <= now) continue;
+        const codes = zones ?? Object.keys(step.prices);
+        if (!codes.some(code => Number.isFinite(step.prices[code]?.price))) continue;
+        if (first === -1) first = index;
+        last = index;
+    }
+    return first === -1 ? null : { first, last };
+}
+
+function priceDeliveryLabel(step, now) {
+    const future = step.startsAt > now && Object.keys(step.prices).length > 0;
+    return future ? `${step.label} · Day-Ahead (Lieferung bevorstehend)` : step.label;
+}
+
 function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
     const slider = document.querySelector('#pricemap-slider');
+    const deliveryRange = document.querySelector('#pricemap-delivery-range');
+    const deliveryNote = document.querySelector('#pricemap-delivery-note');
     const rows = [...document.querySelectorAll('[data-price-zone]')].map(row => ({
         element: row,
         zone: row.dataset.priceZone,
@@ -17,8 +37,16 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
     const allStepPrices = steps.flatMap(step => Object.values(step.prices).map(market => market.price));
     const overviewPrices = Object.values(overview.prices).map(market => market.price);
     let updateView = () => {};
+    let deliveryTimer;
 
     function render() {
+        clearTimeout(deliveryTimer);
+        const now = Date.now() / 1000;
+        const future = futurePriceRange(steps, now);
+        const nextStep = future ? steps[future.first] : overview.startsAt > now && overviewPrices.length ? overview : null;
+        if (nextStep) {
+            deliveryTimer = setTimeout(render, Math.ceil((nextStep.startsAt - now) * 1000));
+        }
         const index = Number(slider?.value ?? -1);
         const selection = steps[index] ?? overview;
         const isOverview = selection === overview;
@@ -36,7 +64,9 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
             row.source.textContent = market?.source ?? '';
             row.source.hidden = !market?.source;
         }
-        const label = selection.label;
+        const label = isOverview && overview.startsAt <= now && future
+            ? `${selection.label} · enthält Day-Ahead-Preise für künftige Lieferzeiten`
+            : priceDeliveryLabel(selection, now);
         document.querySelector('#pricemap-mode').textContent = label;
         document.querySelector('#pricemap-count').textContent = available;
         document.querySelector('#pricemap-zone-count').textContent = rows.length - selection.hiddenZones.length;
@@ -50,11 +80,17 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
             document.querySelector('#pricemap-gradient').classList.toggle('pricemap-gradient-uniform', high === low);
         }
         if (slider) {
+            deliveryRange.hidden = deliveryNote.hidden = !future;
+            if (future) {
+                deliveryRange.style.setProperty('--delivery-start', `${(future.first + 0.5) / steps.length * 100}%`);
+                deliveryRange.style.setProperty('--delivery-end', `${Math.min(1, (future.last + 1.5) / steps.length) * 100}%`);
+                deliveryNote.textContent = `Day-Ahead · bevorstehende Lieferung ab ${steps[future.first].label}`;
+            }
             slider.setAttribute('aria-valuetext', label);
             document.querySelector('#pricemap-time-value').value = label;
             document.querySelector('#pricemap-reset').disabled = isOverview;
         }
-        updateView({ markets, selection, index, low, high });
+        updateView({ markets, selection, index, low, high, now });
     }
 
     if (slider) {
@@ -261,12 +297,22 @@ function drawPriceBars(chart, { markets, selection }, viewportWidth) {
     return true;
 }
 
-function drawPriceLines(chart, timeline, selected, { index }, viewportWidth) {
+function drawPriceLines(chart, timeline, selected, { index, now }, viewportWidth) {
     const steps = timeline.steps.length ? timeline.steps : [timeline.overview];
     const values = selected.flatMap(({ code }) => steps.map(step => step.prices[code]?.price)).filter(Number.isFinite);
     if (!values.length) return null;
     const { left, right, top, bottom, y } = priceChartAxis(chart, Math.max(viewportWidth, 620), values, false);
     const x = step => steps.length === 1 ? (left + right) / 2 : left + step / (steps.length - 1) * (right - left);
+    const future = futurePriceRange(steps, now, selected.map(({ code }) => code));
+    if (future) {
+        const start = future.first === 0 ? left : x(future.first - 0.5);
+        const end = future.last === steps.length - 1 ? right : x(future.last + 0.5);
+        chart.append(
+            svgElement('rect', { class: 'price-chart-delivery-band', x: start, y: top, width: end - start, height: bottom - top }),
+            svgElement('line', { class: 'price-chart-delivery-start', x1: start, x2: start, y1: top, y2: bottom }),
+            svgElement('text', { class: 'price-chart-delivery-label', x: right, y: 17, 'text-anchor': 'end' }, `Day-Ahead ab ${steps[future.first].label}`),
+        );
+    }
     chart.append(svgElement('rect', { x: left, y: top, width: right - left, height: bottom - top, fill: 'transparent' }));
     if (index >= 0) {
         chart.append(svgElement('line', { class: 'price-chart-cursor', x1: x(index), x2: x(index), y1: top, y2: bottom }));
@@ -294,7 +340,7 @@ function drawPriceLines(chart, timeline, selected, { index }, viewportWidth) {
         line.style.setProperty('--price-series-color', color);
         chart.append(line);
     }
-    return { left, right, top, bottom, steps, selected, x };
+    return { left, right, top, bottom, steps, selected, x, now };
 }
 
 function priceChartHover(chart, tooltip) {
@@ -326,7 +372,7 @@ function priceChartHover(chart, tooltip) {
         if (index !== hoveredIndex) {
             hoveredIndex = index;
             const step = plot.steps[index];
-            heading.textContent = `${step.label} · €/MWh`;
+            heading.textContent = `${priceDeliveryLabel(step, plot.now)} · €/MWh`;
             list.replaceChildren(...plot.selected.map(({ code, color }) => {
                 const item = document.createElement('li');
                 const zone = document.createElement('span');

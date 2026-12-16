@@ -746,6 +746,24 @@ a.period-column time { font-weight: 650; }
     accent-color: var(--green);
 }
 
+.pricemap-delivery-range {
+    position: relative;
+    height: 0.25rem;
+    margin: -0.15rem 0.45rem 0.25rem;
+}
+.pricemap-delivery-range::before {
+    position: absolute;
+    inset: 0 calc(100% - var(--delivery-end)) 0 var(--delivery-start);
+    border-radius: 0.125rem;
+    background: var(--price-delivery-tone);
+    content: "";
+}
+.pricemap-delivery-note {
+    margin-top: 0.35rem;
+    color: var(--price-delivery-tone);
+    font-size: 0.8rem;
+    font-weight: 650;
+}
 .pricemap-time-range {
     display: flex;
     justify-content: space-between;
@@ -819,7 +837,10 @@ a.period-column time { font-weight: 650; }
     content: "";
 }
 .price-chart-tooltip li span:last-child { margin-inline-start: auto; text-align: end; }
-.price-panel { --price-line-lightness: 37%; }
+.price-panel {
+    --price-line-lightness: 37%;
+    --price-delivery-tone: light-dark(#835118, #f3bc75);
+}
 :root[data-theme="night"] .price-panel { --price-line-lightness: 68%; }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) .price-panel { --price-line-lightness: 68%; }
@@ -829,6 +850,9 @@ a.period-column time { font-weight: 650; }
 #price-chart line { stroke: var(--line); vector-effect: non-scaling-stroke; }
 #price-chart .price-chart-zero, #price-chart .price-chart-cursor { stroke: var(--muted); }
 #price-chart .price-chart-cursor { stroke-dasharray: 4 3; }
+#price-chart .price-chart-delivery-band { fill: var(--price-delivery-tone); opacity: 0.12; }
+#price-chart .price-chart-delivery-start { stroke: var(--price-delivery-tone); stroke-dasharray: 4 3; }
+#price-chart .price-chart-delivery-label { fill: var(--price-delivery-tone); font-weight: 650; }
 #price-chart .price-chart-hover-cursor { stroke: var(--ink); pointer-events: none; }
 .price-chart-bar { fill: var(--green); }
 .price-chart-bar:is(:hover, :focus-visible) { fill: var(--ink); }

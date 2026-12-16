@@ -297,3 +297,5 @@
 - Die Flaggenbuttons stehen direkt über dem Liniendiagramm. Die Aufklappfunktion entfällt. PHP- und CSS-Syntax sowie die HTTP-Ausgabe aller drei Preisansichten geprüft.
 
 - Die Preisachse im Linien- und Balkendiagramm verwendet Zehnerwerte ohne Nachkommastellen. Die Grenzen werden nach außen gerundet. Das ausgelieferte JavaScript wurde mit dem Screenshot-Wertebereich, negativen und konstanten Preisen sowie der Nulllinie und dem Centformat geprüft.
+
+- Veröffentlichte Preise für künftige Lieferzeiten sind am Zeitregler und im Liniendiagramm als Day-Ahead markiert. Der erste verfügbare künftige Lieferzeitpunkt wird beschriftet und die Markierung rückt mit dem Lieferbeginn weiter. HTTP-Daten und JavaScript mit Tages- und Monatsdaten, Zeitumstellung, Lieferzeitwechsel und fehlenden Preisen geprüft.

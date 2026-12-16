@@ -69,7 +69,8 @@ $selection = static function (DateTimeImmutable $from, DateTimeImmutable $until,
     foreach (array_diff_key($prices, array_flip($hiddenZones)) as $zone => $price) {
         $values[$zone] = ['price' => $price['price'], 'source' => implode(' · ', array_intersect_key($sourceNames, array_flip($price['sources'])))];
     }
-    return ['label' => $label, 'oldGermany' => $oldGermany, 'italyEra' => $oldItaly ? 'historical' : 'current', 'hiddenZones' => $hiddenZones, 'prices' => $values];
+    return ['label' => $label, 'startsAt' => $from->getTimestamp(), 'oldGermany' => $oldGermany,
+        'italyEra' => $oldItaly ? 'historical' : 'current', 'hiddenZones' => $hiddenZones, 'prices' => $values];
 };
 $summary = [];
 $steps = [];
@@ -107,7 +108,7 @@ if ($error === null) {
                             $prices[$code] = ['price' => $zone['prices'][$index], 'sources' => [$zone['source']]];
                         }
                     }
-                    $steps[] = $selection($start, $end, $time->format('H:i') . ($time->format('I') === '1' ? ' MESZ' : ' MEZ'), $prices);
+                    $steps[] = $selection($time, $end, $time->format('H:i') . ($time->format('I') === '1' ? ' MESZ' : ' MEZ'), $prices);
                 }
             }
         } else {
@@ -223,7 +224,9 @@ $intervalDate = static fn (string $key): array => match ($key) {
                     <button id="pricemap-reset" type="button"><?= $meanLabel ?></button>
                 </div>
                 <input id="pricemap-slider" type="range" min="-1" max="<?= count($steps) - 1 ?>" value="-1" step="1" aria-valuetext="<?= $meanLabel ?>">
+                <div class="pricemap-delivery-range" id="pricemap-delivery-range" aria-hidden="true" hidden></div>
                 <div class="pricemap-time-range" aria-hidden="true"><span><?= $meanLabel ?></span><span><?= View::e($steps[array_key_last($steps)]['label']) ?></span></div>
+                <p class="pricemap-delivery-note" id="pricemap-delivery-note" hidden></p>
             </div>
         <?php elseif ($interval === 'day' && $available !== []): ?>
             <p class="notice">Für diesen Liefertag sind nur Tagesmittel verfügbar.</p>
