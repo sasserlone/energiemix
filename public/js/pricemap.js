@@ -3,6 +3,7 @@
 const priceMapElement = document.querySelector('#pricemap');
 const priceMapStatus = document.querySelector('#pricemap-status');
 const formatter = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const axisFormatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 
 function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
     const slider = document.querySelector('#pricemap-slider');
@@ -15,7 +16,7 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
     }));
     const allStepPrices = steps.flatMap(step => Object.values(step.prices).map(market => market.price));
     const overviewPrices = Object.values(overview.prices).map(market => market.price);
-    let updateMap = () => {};
+    let updateView = () => {};
 
     function render() {
         const index = Number(slider?.value ?? -1);
@@ -35,17 +36,15 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
             row.source.textContent = market?.source ?? '';
             row.source.hidden = !market?.source;
         }
-        if (selection.oldGermany) {
-            markets.AT = markets['DE-LU'] = markets['DE-AT-LU'];
-        }
         const label = selection.label;
         document.querySelector('#pricemap-mode').textContent = label;
         document.querySelector('#pricemap-count').textContent = available;
         document.querySelector('#pricemap-zone-count').textContent = rows.length - selection.hiddenZones.length;
         document.querySelector('#pricemap-no-prices').hidden = available > 0;
         document.querySelector('#pricemap-table-metric').textContent = (isOverview ? meanMetric : stepMetric) + ' (€/MWh)';
-        document.querySelector('#pricemap-scale').hidden = values.length === 0;
-        if (values.length > 0) {
+        const scale = document.querySelector('#pricemap-scale');
+        if (scale) scale.hidden = values.length === 0;
+        if (scale && values.length > 0) {
             document.querySelector('#pricemap-min').textContent = formatter.format(low);
             document.querySelector('#pricemap-max').textContent = formatter.format(high);
             document.querySelector('#pricemap-gradient').classList.toggle('pricemap-gradient-uniform', high === low);
@@ -55,7 +54,7 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
             document.querySelector('#pricemap-time-value').value = label;
             document.querySelector('#pricemap-reset').disabled = isOverview;
         }
-        updateMap(markets, low, high, selection.italyEra);
+        updateView({ markets, selection, index, low, high });
     }
 
     if (slider) {
@@ -70,7 +69,7 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
     }
 
     return callback => {
-        updateMap = callback;
+        updateView = callback;
         render();
     };
 }
@@ -169,11 +168,11 @@ async function showPriceMap(subscribe) {
         }
     }
 
-    subscribe((nextMarkets, minimum, maximum, nextEra) => {
-        markets = nextMarkets;
+    subscribe(({ markets: nextMarkets, low: minimum, high: maximum, selection }) => {
+        markets = selection.oldGermany ? { ...nextMarkets, AT: nextMarkets['DE-AT-LU'], 'DE-LU': nextMarkets['DE-AT-LU'] } : nextMarkets;
         low = minimum;
         high = maximum;
-        if (nextEra !== era) setEra(nextEra);
+        if (selection.italyEra !== era) setEra(selection.italyEra);
         marketLayer.setStyle(marketLayer.options.style);
         for (const zone of zones) {
             const market = markets[zone.code];
@@ -191,10 +190,249 @@ async function showPriceMap(subscribe) {
     priceMapStatus.hidden = true;
 }
 
-if (priceMapElement) {
-    const timeline = JSON.parse(document.querySelector('#pricemap-prices').textContent);
-    showPriceMap(priceTimeline(timeline)).catch(() => {
-        priceMapElement.hidden = true;
-        priceMapStatus.textContent = 'Die Karte konnte nicht geladen werden. Die Preistabelle enthält die verfügbaren Werte.';
+function svgElement(tag, attributes = {}, label = '') {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    if (label) element.textContent = label;
+    return element;
+}
+
+function priceChartAxis(chart, width, values, showZero) {
+    let low = Math.min(...values);
+    let high = Math.max(...values);
+    if (showZero) {
+        low = Math.min(0, low);
+        high = Math.max(0, high);
+    }
+    const minimumTickSize = 10;
+    const targetIntervals = 5;
+    const tickSize = Math.max(minimumTickSize, Math.ceil((high - low) / (targetIntervals * minimumTickSize)) * minimumTickSize);
+    low = Math.floor(low / tickSize) * tickSize;
+    high = Math.max(low + tickSize, Math.ceil(high / tickSize) * tickSize);
+    const left = 73;
+    const right = width - 18;
+    const top = 33;
+    const bottom = 267;
+    const y = value => bottom - (value - low) / (high - low) * (bottom - top);
+    const height = showZero ? 355 : 300;
+    chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    chart.setAttribute('width', width);
+    chart.setAttribute('height', height);
+    chart.append(svgElement('text', { x: left, y: 17 }, '€/MWh'));
+    for (let price = low; price <= high; price += tickSize) {
+        const position = y(price);
+        chart.append(
+            svgElement('line', { x1: left, x2: right, y1: position, y2: position }),
+            svgElement('text', { x: left - 8, y: position, 'text-anchor': 'end', 'dominant-baseline': 'middle' }, axisFormatter.format(price || 0)),
+        );
+    }
+    if (low <= 0 && high >= 0) {
+        chart.append(svgElement('line', { class: 'price-chart-zero', x1: left, x2: right, y1: y(0), y2: y(0) }));
+    }
+    return { left, right, top, bottom, y };
+}
+
+function drawPriceBars(chart, { markets, selection }, viewportWidth) {
+    const zones = Object.entries(markets)
+        .filter(([code]) => !selection.hiddenZones.includes(code))
+        .sort(([codeA, a], [codeB, b]) => (b.price ?? -Infinity) - (a.price ?? -Infinity) || codeA.localeCompare(codeB));
+    const values = zones.map(([, market]) => market.price).filter(Number.isFinite);
+    if (!values.length) return false;
+    const width = Math.max(viewportWidth, 560, 91 + zones.length * 27);
+    const { left, right, bottom, y } = priceChartAxis(chart, width, values, true);
+    const slot = (right - left) / zones.length;
+    const zero = y(0);
+    for (const [index, [code, market]] of zones.entries()) {
+        const center = left + slot * (index + 0.5);
+        const hasPrice = Number.isFinite(market.price);
+        const position = hasPrice ? y(market.price) : zero;
+        const value = hasPrice ? `${formatter.format(market.price)} €/MWh` : 'Keine Daten';
+        const label = `${market.name} (${code}): ${value}${market.source ? ' · ' + market.source : ''}`;
+        const bar = svgElement('rect', {
+            class: hasPrice ? 'price-chart-bar' : 'price-chart-missing',
+            x: center - slot * 0.33, y: Math.min(position, zero) - (hasPrice ? 0 : 1),
+            width: slot * 0.66, height: Math.max(1, Math.abs(position - zero)), tabindex: 0, 'aria-label': label,
+        });
+        bar.append(svgElement('title', {}, label));
+        chart.append(bar, svgElement('text', {
+            transform: `translate(${center}, ${bottom + 11}) rotate(-55)`, 'text-anchor': 'end', 'dominant-baseline': 'middle',
+        }, code));
+    }
+    return true;
+}
+
+function drawPriceLines(chart, timeline, selected, { index }, viewportWidth) {
+    const steps = timeline.steps.length ? timeline.steps : [timeline.overview];
+    const values = selected.flatMap(({ code }) => steps.map(step => step.prices[code]?.price)).filter(Number.isFinite);
+    if (!values.length) return null;
+    const { left, right, top, bottom, y } = priceChartAxis(chart, Math.max(viewportWidth, 620), values, false);
+    const x = step => steps.length === 1 ? (left + right) / 2 : left + step / (steps.length - 1) * (right - left);
+    chart.append(svgElement('rect', { x: left, y: top, width: right - left, height: bottom - top, fill: 'transparent' }));
+    if (index >= 0) {
+        chart.append(svgElement('line', { class: 'price-chart-cursor', x1: x(index), x2: x(index), y1: top, y2: bottom }));
+    }
+    const labels = Math.min(5, steps.length);
+    for (let tick = 0; tick < labels; tick++) {
+        const step = labels === 1 ? 0 : Math.round(tick * (steps.length - 1) / (labels - 1));
+        const anchor = labels === 1 ? 'middle' : tick === 0 ? 'start' : tick === labels - 1 ? 'end' : 'middle';
+        chart.append(svgElement('text', { x: x(step), y: bottom + 21, 'text-anchor': anchor }, steps[step].label));
+    }
+    for (const { code, color } of selected) {
+        const prices = steps.map(step => step.prices[code]?.price);
+        let path = '';
+        for (const [step, price] of prices.entries()) {
+            if (!Number.isFinite(price)) continue;
+            const followsValue = Number.isFinite(prices[step - 1]);
+            path += `${followsValue ? 'L' : 'M'}${x(step)} ${y(price)} `;
+            if (step === index || (!followsValue && !Number.isFinite(prices[step + 1]))) {
+                const point = svgElement('circle', { class: 'price-chart-point', cx: x(step), cy: y(price), r: 3.5 });
+                point.style.setProperty('--price-series-color', color);
+                chart.append(point);
+            }
+        }
+        const line = svgElement('path', { d: path, class: 'price-chart-line' });
+        line.style.setProperty('--price-series-color', color);
+        chart.append(line);
+    }
+    return { left, right, top, bottom, steps, selected, x };
+}
+
+function priceChartHover(chart, tooltip) {
+    const viewport = chart.parentElement;
+    const stage = viewport.parentElement;
+    const heading = tooltip.querySelector('strong');
+    const list = tooltip.querySelector('ul');
+    let plot;
+    let cursor;
+    let hoveredIndex = -1;
+
+    function hide() {
+        tooltip.hidden = true;
+        cursor?.setAttribute('visibility', 'hidden');
+        hoveredIndex = -1;
+    }
+
+    chart.addEventListener('pointermove', event => {
+        if (!plot) return;
+        const bounds = chart.getBoundingClientRect();
+        const chartX = (event.clientX - bounds.left) / bounds.width * Number(chart.getAttribute('width'));
+        const chartY = (event.clientY - bounds.top) / bounds.height * Number(chart.getAttribute('height'));
+        if (chartX < plot.left || chartX > plot.right || chartY < plot.top || chartY > plot.bottom) {
+            hide();
+            return;
+        }
+
+        const index = Math.round((chartX - plot.left) / (plot.right - plot.left) * (plot.steps.length - 1));
+        if (index !== hoveredIndex) {
+            hoveredIndex = index;
+            const step = plot.steps[index];
+            heading.textContent = `${step.label} · €/MWh`;
+            list.replaceChildren(...plot.selected.map(({ code, color }) => {
+                const item = document.createElement('li');
+                const zone = document.createElement('span');
+                const value = document.createElement('span');
+                const price = step.prices[code]?.price;
+                item.style.setProperty('--price-series-color', color);
+                zone.textContent = code;
+                value.textContent = Number.isFinite(price) ? formatter.format(price) : 'Keine Daten';
+                item.append(zone, value);
+                return item;
+            }));
+            const position = plot.x(index);
+            cursor.setAttribute('x1', position);
+            cursor.setAttribute('x2', position);
+            cursor.setAttribute('visibility', 'visible');
+            tooltip.hidden = false;
+        }
+
+        const area = stage.getBoundingClientRect();
+        const x = event.clientX - area.left;
+        const y = event.clientY - area.top;
+        const left = x + 12 + tooltip.offsetWidth <= area.width ? x + 12 : x - tooltip.offsetWidth - 12;
+        tooltip.style.left = `${Math.max(0, left)}px`;
+        tooltip.style.top = `${Math.max(0, Math.min(y + 12, area.height - tooltip.offsetHeight))}px`;
     });
+    chart.addEventListener('pointerleave', hide);
+    viewport.addEventListener('scroll', hide);
+
+    return nextPlot => {
+        hide();
+        plot = nextPlot;
+        if (!plot) return;
+        tooltip.style.inlineSize = `${Math.min(4, Math.ceil(plot.selected.length / 8)) * 11}rem`;
+        cursor = svgElement('line', {
+            class: 'price-chart-hover-cursor', y1: plot.top, y2: plot.bottom, visibility: 'hidden',
+        });
+        chart.append(cursor);
+    };
+}
+
+function showPriceChart(chart, timeline, subscribe) {
+    const isBarChart = chart.dataset.view === 'bars';
+    const options = [...document.querySelectorAll('.price-zone-options button')].map((button, index) => {
+        const color = `hsl(${index * 137.5 % 360} 65% var(--price-line-lightness))`;
+        button.style.setProperty('--price-series-color', color);
+        return { button, code: button.value, color };
+    });
+    const empty = document.querySelector('#price-chart-empty');
+    const legend = document.querySelector('.price-chart-legend');
+    const tooltip = document.querySelector('#price-chart-tooltip');
+    const updateHover = tooltip ? priceChartHover(chart, tooltip) : null;
+    const viewport = chart.parentElement;
+    let viewportWidth = viewport.clientWidth;
+    let current;
+    function render(state) {
+        current = state;
+        chart.replaceChildren();
+        const label = isBarChart ? `Börsenstrompreise · ${state.selection.label}` : 'Preisverlauf der ausgewählten Gebotszonen';
+        chart.setAttribute('aria-label', label);
+        const selected = options.filter(({ button }) => button.getAttribute('aria-pressed') === 'true');
+        const linePlot = isBarChart ? null : drawPriceLines(chart, timeline, selected, state, viewportWidth);
+        const hasPrices = isBarChart ? drawPriceBars(chart, state, viewportWidth) : linePlot !== null;
+        viewport.hidden = !hasPrices;
+        updateHover?.(linePlot);
+        if (legend) {
+            const items = selected.map(({ code, color }) => {
+                const item = document.createElement('li');
+                item.textContent = code;
+                item.title = state.markets[code].name;
+                item.style.setProperty('--price-series-color', color);
+                return item;
+            });
+            legend.replaceChildren(...items);
+            legend.hidden = !hasPrices;
+        }
+        empty.hidden = hasPrices || isBarChart;
+        if (!empty.hidden) {
+            empty.textContent = options.length && !selected.length
+                ? 'Wähle mindestens eine Gebotszone aus.' : 'Für den gewählten Zeitraum liegen keine vollständigen Preisverläufe vor.';
+        }
+    }
+    for (const { button } of options) {
+        button.addEventListener('click', () => {
+            button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') === 'false' ? 'true' : 'false');
+            render(current);
+        });
+    }
+    subscribe(render);
+    new ResizeObserver(([entry]) => {
+        const width = Math.floor(entry.contentRect.width);
+        if (width === viewportWidth) return;
+        viewportWidth = width;
+        render(current);
+    }).observe(viewport);
+}
+
+const priceChartElement = document.querySelector('#price-chart');
+if (priceMapElement || priceChartElement) {
+    const timeline = JSON.parse(document.querySelector('#pricemap-prices').textContent);
+    const subscribe = priceTimeline(timeline);
+    if (priceChartElement) {
+        showPriceChart(priceChartElement, timeline, subscribe);
+    } else {
+        showPriceMap(subscribe).catch(() => {
+            priceMapElement.hidden = true;
+            priceMapStatus.textContent = 'Die Karte konnte nicht geladen werden. Die Preistabelle enthält die verfügbaren Werte.';
+        });
+    }
 }

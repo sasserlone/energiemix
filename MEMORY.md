@@ -269,3 +269,31 @@
 - Die Intervallwahl über der Preisüberschrift bietet Tag, Monat, Jahr und Gesamt. Der Regler schaltet zwischen Viertelstunden, Tages-, Monats- oder Jahresmitteln. Die erste Position zeigt das Mittel für den ausgewählten Zeitraum. Tag, Monat und Jahr verwenden die gemeinsame Zeitauswahl mit Pfeilen.
 - Die Periodenmittel basieren auf den gespeicherten Tagespreisen und gewichten die verfügbaren Werte nach bepreisten Minuten. Ergänzende Tagesmittel füllen Lücken. Die Rollen- und Währungsfilter gelten auch für die aggregierten Werte. Karte und Tabelle berücksichtigen die historischen Gebotszonen beim Wechsel der Reglerposition.
 - PHP- und JavaScript-Syntax, Reglerlogik mit Node.js, die vier HTTP-Ansichten samt Schaltjahr, Zeitumstellung und Gebotszonenwechsel sowie Gewichtung, Quellenvorrang und Filter per Datenbankabgleich geprüft.
+
+### Diagrammwahl für die Preiskarte
+
+- Die gemeinsame Chart-Wahl folgt auf „Intervall“ und bietet Balken, Linien und Karte. Die Ansicht bleibt beim Wechsel von Intervall und Datum erhalten. Die Karte ist die Standardansicht und lädt Leaflet.
+- Balken verwenden die aktuelle Reglerposition und sortieren vom höchsten zum niedrigsten Preis. Die Linien zeigen den gewählten Zeitraum und markieren die Reglerposition. Gebotszonen sind einzeln zuschaltbar und die Deutschland-Zonen sind vorausgewählt, soweit Preisverläufe vorliegen.
+- PHP-, JavaScript-, CSS- und SVG-Syntax, alle zwölf HTTP-Kombinationen sowie Balkensortierung, negative Preise, Lücken und Zonenwahl serverseitig beziehungsweise mit Node.js geprüft.
+
+- Unsichtbare Preislinien korrigiert. Die HSL-Helligkeit wird als Prozentwert aus dem Tag- oder Nachtmodus übernommen. SVG-Linien, Punkte und Legende erhalten dieselbe gültige CSS-Farbe. Die ausgelieferte Monatsansicht Dezember 2026 mit DE-LU, AT und BE sowie die Farbwerte für beide Modi mit Node.js geprüft.
+
+### Seitenbreite und Schrift der Preisdiagramme
+
+- Der gemeinsame Rahmen für Navigation und Inhalt nutzt 90 % der Fensterbreite. Die Preisdiagramme zeichnen ihre SVGs bei Breitenänderungen neu. Die Achsen- und Kategorienbeschriftungen verwenden wie im Strommix und Stromhandel 0,75 rem. Schmale Ansichten lassen sich horizontal scrollen.
+- Ausgelieferte CSS- und JavaScript-Dateien, die gemeinsame Seitenbreite in allen drei Modulen sowie Diagrammabmessungen bei schmalen und breiten Ansichten mit Node.js geprüft.
+
+### Kompakte Zonenauswahl und Tooltip der Preislinien
+
+- Die Zonenauswahl zeigt nur Kürzel. Der vollständige Name steht im Tooltip und im zugänglichen Namen der Checkbox. Der Diagramm-Tooltip markiert die nächstgelegene Reglerposition und listet die Werte aller ausgewählten Zonen in €/MWh mit ihren Linienfarben.
+- PHP-, JavaScript- und CSS-Syntax sowie die ausgelieferte Zonenauswahl und die Tooltip-Logik mit Dezemberpreisen, geänderter Auswahl, Datenlücken, negativen Preisen und Nullwerten geprüft.
+
+- Die Checkboxen durch kompakte native Umschaltbuttons mit `aria-pressed` ersetzt. Der aktive Button übernimmt die Linienfarbe. Ausgeliefertes Markup, Vorauswahl, Umschalten, Linien, Tooltip und leere Auswahl geprüft.
+
+- Die Umschaltbuttons zeigen lokal eingebundene Länderflaggen aus flag-icons v7.7.0. Das führende Länderkürzel bestimmt die Flagge. Vollständiger Name und Zonenkürzel stehen im Tooltip und im zugänglichen Namen. Alle 34 SVGs per HTTP sowie gemeinsame Flaggen und getrennte Tooltips für NO1 bis NO5 geprüft.
+
+- Die Zonenauswahl zeigt nur Reihen mit einem Preis je erforderlichem Diagrammschritt. Historische Zonen zählen in ihren Gültigkeitszeiträumen. In laufenden Monats-, Jahres- und Gesamtansichten zählen begonnene und bereits veröffentlichte künftige Schritte. Per HTTP in allen Intervallen geprüft, einschließlich Zeitumstellung, Gebotszonenwechsel 2018 und laufendem Monat.
+
+- Die Flaggenbuttons stehen direkt über dem Liniendiagramm. Die Aufklappfunktion entfällt. PHP- und CSS-Syntax sowie die HTTP-Ausgabe aller drei Preisansichten geprüft.
+
+- Die Preisachse im Linien- und Balkendiagramm verwendet Zehnerwerte ohne Nachkommastellen. Die Grenzen werden nach außen gerundet. Das ausgelieferte JavaScript wurde mit dem Screenshot-Wertebereich, negativen und konstanten Preisen sowie der Nulllinie und dem Centformat geprüft.

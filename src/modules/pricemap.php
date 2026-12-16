@@ -12,6 +12,14 @@ $earliest = new DateTimeImmutable('2015-01-01', $berlin);
 $intervals = ['day' => 'Tag', 'month' => 'Monat', 'year' => 'Jahr', 'all' => 'Gesamt'];
 $requestedInterval = $_GET['interval'] ?? null;
 $interval = is_string($requestedInterval) && isset($intervals[$requestedInterval]) ? $requestedInterval : 'day';
+$chartControlLabel = 'Charts';
+$chartViews = [
+    'bars' => ['Balkendiagramm', 'chart-column'],
+    'line' => ['Liniendiagramm', 'chart-line'],
+    'map' => ['Karte', 'map-pinned'],
+];
+$requestedView = $_GET['view'] ?? null;
+$chartView = is_string($requestedView) && isset($chartViews[$requestedView]) ? $requestedView : 'map';
 [$dateField, $dateFormat, $suffix] = match ($interval) {
     'month' => ['month', 'Y-m', '-01'],
     'year' => ['year', 'Y', '-01-01'],
@@ -65,6 +73,7 @@ $selection = static function (DateTimeImmutable $from, DateTimeImmutable $until,
 };
 $summary = [];
 $steps = [];
+$coverageSteps = [];
 if ($error === null) {
     try {
         $history = new EnergyPriceData($pdo ?? Database::connect(require $projectRoot . '/config/database.php'));
@@ -129,7 +138,11 @@ if ($error === null) {
                     $totals[$code]['minutes'] += $bucket['minutes'];
                     $totals[$code]['sources'] = array_unique([...$totals[$code]['sources'], ...$bucket['sources']]);
                 }
-                $steps[] = $selection($from, $until, $label, $prices);
+                $step = $selection($from, $until, $label, $prices);
+                $steps[] = $step;
+                if ($from <= $today || $step['prices'] !== []) {
+                    $coverageSteps[] = $step;
+                }
             }
             foreach ($totals as $code => $bucket) {
                 $summary[$code] = ['price' => $bucket['amount'] / $bucket['minutes'], 'sources' => $bucket['sources']];
@@ -150,6 +163,13 @@ foreach ($markets as $code => $name) {
 }
 uasort($values, static fn (array $a, array $b): int => ($a['price'] ?? INF) <=> ($b['price'] ?? INF));
 $formatPrice = static fn (float $price): string => number_format($price, 2, ',', '.');
+$route = ['modul' => 'pricemap'];
+$viewQuery = ['view' => $chartView];
+$intervalDate = static fn (string $key): array => match ($key) {
+    'month' => ['month' => $dateReference->format('Y-m')],
+    'year' => ['year' => $dateReference->format('Y')],
+    default => ['date' => $dateReference->format('Y-m-d')],
+};
 ?>
 <header class="intro intro-compact">
     <div>
@@ -158,38 +178,39 @@ $formatPrice = static fn (float $price): string => number_format($price, 2, ',',
     </div>
 </header>
 
-<section class="panel" aria-labelledby="price-map-heading">
+<section class="panel price-panel" aria-labelledby="price-map-heading">
     <div class="panel-header mix-toolbar">
         <div>
             <span class="mix-toolbar-label" id="price-interval-label">Intervall</span>
             <nav class="period-views" aria-labelledby="price-interval-label">
                 <?php foreach ($intervals as $key => $label): ?>
-                    <?php $period = match ($key) {
-                        'month' => ['month' => $dateReference->format('Y-m')],
-                        'year' => ['year' => $dateReference->format('Y')],
-                        default => ['date' => $dateReference->format('Y-m-d')],
-                    }; ?>
-                    <a href="?<?= View::e(http_build_query(['modul' => 'pricemap', 'interval' => $key] + $period)) ?>"<?= $key === $interval ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+                    <a href="?<?= View::e(http_build_query($route + ['interval' => $key] + $intervalDate($key) + $viewQuery)) ?>"<?= $key === $interval ? ' aria-current="page"' : '' ?>><?= $label ?></a>
                 <?php endforeach; ?>
             </nav>
         </div>
-        <?php if ($interval !== 'all'):
-            $formQuery = ['modul' => 'pricemap', 'interval' => $interval];
+        <?php
+        $chartQuery = $route + ['interval' => $interval] + $intervalDate($interval);
+        require __DIR__ . '/chart-views.php';
+        if ($interval !== 'all') {
+            $formQuery = $route + ['interval' => $interval] + $viewQuery;
             $dateMinimum = $earliest;
             $dateLimit = $tomorrow;
             require __DIR__ . '/period-date-form.php';
-        endif; ?>
+        }
+        ?>
     </div>
     <header class="panel-header">
         <div>
             <h2 id="price-map-heading"><?= View::e($heading) ?></h2>
             <p class="status"><span id="pricemap-mode"><?= $meanLabel ?></span> in €/MWh · <span id="pricemap-count"><?= count($available) ?></span> von <span id="pricemap-zone-count"><?= count($values) - count($overview['hiddenZones']) ?></span> Gebotszonen<?= $internal ? ' · Interne Ansicht' : '' ?></p>
         </div>
+        <?php if ($chartView === 'map'): ?>
         <div class="pricemap-scale" id="pricemap-scale" aria-label="Preisskala in Euro je Megawattstunde"<?= $available === [] ? ' hidden' : '' ?>>
             <span id="pricemap-min"><?= $available === [] ? '' : $formatPrice(min($available)) ?></span>
             <span id="pricemap-gradient" class="pricemap-gradient<?= $available !== [] && min($available) === max($available) ? ' pricemap-gradient-uniform' : '' ?>" aria-hidden="true"></span>
             <span id="pricemap-max"><?= $available === [] ? '' : $formatPrice(max($available)) ?></span>
         </div>
+        <?php endif; ?>
     </header>
     <?php if ($error !== null): ?>
         <p class="notice" role="alert"><?= View::e($error) ?></p>
@@ -208,11 +229,54 @@ $formatPrice = static fn (float $price): string => number_format($price, 2, ',',
             <p class="notice">Für diesen Liefertag sind nur Tagesmittel verfügbar.</p>
         <?php endif; ?>
         <p id="pricemap-no-prices" class="notice"<?= $available !== [] ? ' hidden' : '' ?>>Für diese Auswahl liegen keine Preise vor.</p>
+        <?php if ($chartView === 'map'): ?>
         <div class="pricemap-stage">
             <p class="pricemap-status" id="pricemap-status" role="status">Die Karte benötigt JavaScript. Alle verfügbaren Werte stehen in der Preistabelle.</p>
             <div id="pricemap" class="pricemap-canvas" role="region" aria-label="Karte der europäischen Gebotszonen"
                 data-boundaries="<?= View::asset('data/european-price-zones.geojson') ?>" hidden></div>
         </div>
+        <?php else: ?>
+            <?php if ($chartView === 'line'): ?>
+                <?php
+                $lineZones = $markets;
+                $pricedZones = [];
+                foreach ($interval === 'day' ? $steps : $coverageSteps as $step) {
+                    $pricedZones += $step['prices'];
+                    // A historical zone only needs prices for steps in which it was active.
+                    $coveredZones = $step['prices'] + array_fill_keys($step['hiddenZones'], true);
+                    $lineZones = array_intersect_key($lineZones, $coveredZones);
+                }
+                $lineZones = array_intersect_key($lineZones, $pricedZones);
+                ?>
+                <?php if ($lineZones !== []): ?>
+                    <div class="price-zone-options" role="group" aria-label="Gebotszonen auswählen">
+                        <?php foreach ($lineZones as $code => $name): ?>
+                            <?php
+                            $flag = strtolower(substr($code, 0, 2));
+                            $zoneLabel = View::e($name . ' (' . $code . ')');
+                            ?>
+                            <button type="button" value="<?= View::e($code) ?>" title="<?= $zoneLabel ?>" aria-label="<?= $zoneLabel ?>"
+                                aria-pressed="<?= in_array($code, ['DE-LU', 'DE-AT-LU'], true) ? 'true' : 'false' ?>">
+                                <img src="<?= View::asset('assets/flags/' . $flag . '.svg') ?>" width="20" height="15" loading="lazy" alt="">
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <ul class="price-chart-legend" aria-label="Angezeigte Gebotszonen" hidden></ul>
+            <?php endif; ?>
+            <p class="notice" id="price-chart-empty" hidden></p>
+            <div class="price-chart-stage">
+                <div class="price-chart-scroll" role="region" aria-label="<?= $chartViews[$chartView][0] ?>" tabindex="0" hidden>
+                    <svg id="price-chart" data-view="<?= $chartView ?>" role="img"></svg>
+                </div>
+                <?php if ($chartView === 'line'): ?>
+                    <div class="price-chart-tooltip" id="price-chart-tooltip" hidden>
+                        <strong></strong>
+                        <ul></ul>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <script id="pricemap-prices" type="application/json"><?= json_encode(['overview' => $overview, 'steps' => $steps,
             'meanMetric' => $meanMetric, 'stepMetric' => $stepMetric], JSON_THROW_ON_ERROR | JSON_HEX_TAG) ?></script>
         <details class="pricemap-values">

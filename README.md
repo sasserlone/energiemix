@@ -78,7 +78,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
 
 Strommix, Stromhandel und Preiskarte verwenden denselben kompakten Kopfbereich mit einheitlicher Titelgröße und denselben Abständen.
 
-Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterrand sichtbar. Das Sonne-Mond-Symbol wechselt für alle Module zwischen Tag- und Nachtmodus, einschließlich Diagrammen, Formularen und Preiskarte. Im Nachtmodus sind die Flächen und Kartenkacheln grau. Die Diagramme und die Preiszonen behalten ihre Datenfarben. Ohne eigene Auswahl gilt die Systemeinstellung für helle oder dunkle Darstellung. Eine manuelle Auswahl wird lokal im Browser gespeichert und für weitere Seiten übernommen.
+Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterrand sichtbar. Navigation und Seiteninhalt nutzen 90 % der Fensterbreite. Das Sonne-Mond-Symbol wechselt für alle Module zwischen Tag- und Nachtmodus, einschließlich Diagrammen, Formularen und Preiskarte. Im Nachtmodus sind die Flächen und Kartenkacheln grau. Die Diagramme und die Preiszonen behalten ihre Datenfarben. Ohne eigene Auswahl gilt die Systemeinstellung für helle oder dunkle Darstellung. Eine manuelle Auswahl wird lokal im Browser gespeichert und für weitere Seiten übernommen.
 
 ## Module
 
@@ -86,7 +86,7 @@ Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterran
 | --- | --- | --- |
 | Strommix | `/` oder `/?modul=strommix` | Öffentliche Übersicht mit vier Umschaltern für Tagesmix, Monatsmix, Jahresmix und Gesamtmix im Diagrammbereich. Die Ansichten bieten Torte, Balken und Flächen. |
 | Stromhandel | `/?modul=stromhandel` | Deutsche Stromimporte und Stromexporte in GWh als Balken-, Linien- oder Tortendiagramm für Tag, Monat, Jahr und Gesamtzeitraum. |
-| Preiskarte | `/?modul=pricemap` | Zoombare OpenStreetMap mit Day-Ahead-Preisen, Zeitregler und Preistabelle in €/MWh für Tag, Monat, Jahr und Gesamtzeitraum. |
+| Preiskarte | `/?modul=pricemap` | Day-Ahead-Preise in €/MWh als OpenStreetMap, Balken- oder Liniendiagramm mit Zeitregler und Preistabelle für Tag, Monat, Jahr und Gesamtzeitraum. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -142,6 +142,14 @@ Die öffentliche Karte verwendet die offen lizenzierten Tagespreise aus `energy_
 Im Intervall „Tag“ wechselt der Zeitregler in Viertelstundenschritten durch den gewählten Berliner Liefertag. Karte und Preistabelle verwenden dabei die geltenden Intervalle aus `energy_price_time` sowie die ergänzenden norwegischen und schwedischen Intervalle aus `energy_price_map_time`. Historische Stundenpreise gelten für die gesamte Stunde. Die beiden 02-Uhr-Stunden im Herbst sind durch MESZ und MEZ unterscheidbar. Zonen mit reinen Tagesmitteln oder fehlenden Intervallpreisen bleiben in der Uhrzeitansicht grau.
 
 Im Intervall „Monat“ (`interval=month&month=JJJJ-MM`) zeigt der Regler Tagesmittel, im Intervall „Jahr“ (`interval=year&year=JJJJ`) Monatsmittel und im Intervall „Gesamt“ (`interval=all`) Jahresmittel ab 2015. Die Mittelwerte je Gebotszone verwenden die verfügbaren Tagespreise, gewichtet nach bepreisten Minuten. Ergänzende Tagesmittel ohne Minutenangabe zählen als ganzer Tag und ergänzen fehlende zulässige Primärwerte. Die Farbskala bleibt beim Verschieben innerhalb einer Regleransicht konstant. Die erste Position und die Schaltfläche daneben führen zum Mittel des gesamten gewählten Zeitraums. Die Zugriffsregeln für öffentliche und interne Preise gelten für alle Intervalle.
+
+Die Chart-Schalter hinter „Intervall“ öffnen Balken (`view=bars`), Linien (`view=line`) oder die Karte (`view=map`, Standard). Das Balkendiagramm sortiert die Gebotszonen der aktuellen Reglerposition nach Preis absteigend. Fehlende Preise stehen als Striche am Ende. Das Liniendiagramm zeigt den gesamten gewählten Zeitraum und markiert die Reglerposition. Die verfügbaren Gebotszonen lassen sich einzeln ein- und ausblenden. Linien, Punkte und Legende verwenden je Gebotszone dieselbe Farbe, deren Helligkeit sich an den Tag- und Nachtmodus anpasst. Vorausgewählt sind die im Zeitraum gültigen Deutschland-Zonen `DE-LU` und gegebenenfalls `DE-AT-LU`. Fehlende Preise unterbrechen die Linien. Die Preisdiagramme passen sich der verfügbaren Breite an und verwenden dieselbe Achsenschriftgröße wie Strommix und Stromhandel.
+
+Die Zonenauswahl nutzt Umschaltbuttons mit Länderflaggen. Mehrere Gebotszonen eines Landes teilen dieselbe Flagge. Bei länderübergreifenden Zonen bestimmt das führende Länderkürzel die Flagge. Die aktiven Buttons sind in ihrer Linienfarbe markiert. Beim Darüberfahren erscheinen der vollständige Name und das Kürzel. Der Tooltip im Liniendiagramm markiert den nächstgelegenen Zeitpunkt und zeigt die Werte aller ausgewählten Gebotszonen in €/MWh. Die lokal eingebundenen Flaggen stammen aus flag-icons v7.7.0. [Lizenz der Flaggen](public/assets/flags/LICENSE.txt)
+
+Die Zonenauswahl steht direkt über dem Liniendiagramm. Sie zeigt nur Gebotszonen mit einem Wert für jeden Schritt der gewählten Auflösung. Historische Zonen werden für die Schritte geprüft, in denen sie gültig waren. In laufenden Monats-, Jahres- und Gesamtansichten zählen bereits begonnene Schritte und künftige Schritte, für die Preise vorliegen.
+
+Die Preisachse im Linien- und Balkendiagramm verwendet Vielfache von 10 €/MWh als Grenzen und Beschriftungen. Tooltip und Preistabelle zeigen die Preise mit zwei Nachkommastellen.
 
 ### Darstellung der Erzeugungsdaten
 
