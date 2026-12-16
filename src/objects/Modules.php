@@ -8,7 +8,7 @@ final class Modules
     private const DEFINITION = [
         'strommix' => ['titel' => 'Strommix Deutschland'],
         'stromhandel' => ['titel' => 'Stromhandel Deutschland'],
-        'pricemap' => ['titel' => 'Strompreiskarte'],
+        'pricemap' => ['titel' => 'Europäische Strompreiskarte'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],
         'backup' => ['titel' => 'Backup', 'admin' => true],

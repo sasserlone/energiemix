@@ -154,7 +154,7 @@
 - Die Tagesansicht platziert die nativen Preisintervalle anhand der UTC-Zeit im Berliner Liefertag. Die übrigen Ansichten zeigen Tages-, Monats- und Jahresmittel und gewichten die gespeicherten Tagespreise nach bepreisten Minuten. Historische Daten verwenden `DE-AT-LU` bis einschließlich 30.09.2018, danach `DE-LU`. Negative Preise und Datenlücken werden dargestellt.
 - Geprüft wurden PHP-Syntax, HTTP-Ausgabe und Umschaltlinks aller vier Module, historische 24 Stundenpreise und 92/100 Viertelstundenpreise an den beiden Zeitumstellungstagen, der gewichtete Jahrespreis beim Gebotszonenwechsel 2018 sowie Liniensegmente bei Datenlücken. Keine UI-Tests oder Testkonten.
 
-### Strompreiskarte `pricemap`
+### Europäische Strompreiskarte `pricemap`
 
 - Das öffentliche Modul zeigt Day-Ahead-Tagesmittel aus `energy_price_day` auf einer OpenStreetMap. Mit Leaflet 1.9.4 erhalten die Gebotszonen eine Farbskala von Grün über Gelb zu Rot, Preisbeschriftungen und anklickbare Details. Eine Preistabelle bietet die Werte auch ohne Kartenansicht.
 - Die SQL-Abfrage gibt ausschließlich die 16 von Energy-Charts unter CC BY 4.0 ausgewiesenen Gebotszonen in EUR aus. Pro Liefertag stehen maximal 15 aktuelle Zonen zur Verfügung. Bis 30.09.2018 verwendet die Karte für Deutschland, Luxemburg und Österreich die gemeinsame Gebotszone `DE-AT-LU`.

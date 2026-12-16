@@ -174,7 +174,7 @@ $intervalDate = static fn (string $key): array => match ($key) {
 ?>
 <header class="intro intro-compact">
     <div>
-        <h1>Strompreiskarte</h1>
+        <h1>Europäische Strompreiskarte</h1>
         <p>Europäische Day-Ahead-Preise je Gebotszone</p>
     </div>
 </header>
