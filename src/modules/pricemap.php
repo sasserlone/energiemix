@@ -200,23 +200,13 @@ $intervalDate = static fn (string $key): array => match ($key) {
         }
         ?>
     </div>
-    <header class="panel-header">
-        <div>
+    <header class="panel-header pricemap-heading">
+        <div class="pricemap-heading-text">
             <h2 id="price-map-heading"><?= View::e($heading) ?></h2>
-            <p class="status"><span id="pricemap-mode"><?= $meanLabel ?></span> in €/MWh · <span id="pricemap-count"><?= count($available) ?></span> von <span id="pricemap-zone-count"><?= count($values) - count($overview['hiddenZones']) ?></span> Gebotszonen<?= $internal ? ' · Interne Ansicht' : '' ?></p>
+            <p class="status pricemap-heading-mode"><span id="pricemap-mode"><?= $meanLabel ?></span> in €/MWh</p>
+            <p class="status"><span id="pricemap-count"><?= count($available) ?></span> von <span id="pricemap-zone-count"><?= count($values) - count($overview['hiddenZones']) ?></span> Gebotszonen<?= $internal ? ' · Interne Ansicht' : '' ?></p>
         </div>
-        <?php if ($chartView === 'map'): ?>
-        <div class="pricemap-scale" id="pricemap-scale" aria-label="Preisskala in Euro je Megawattstunde"<?= $available === [] ? ' hidden' : '' ?>>
-            <span id="pricemap-min"><?= $available === [] ? '' : $formatPrice(min($available)) ?></span>
-            <span id="pricemap-gradient" class="pricemap-gradient<?= $available !== [] && min($available) === max($available) ? ' pricemap-gradient-uniform' : '' ?>" aria-hidden="true"></span>
-            <span id="pricemap-max"><?= $available === [] ? '' : $formatPrice(max($available)) ?></span>
-        </div>
-        <?php endif; ?>
-    </header>
-    <?php if ($error !== null): ?>
-        <p class="notice" role="alert"><?= View::e($error) ?></p>
-    <?php else: ?>
-        <?php if ($steps !== []): ?>
+        <?php if ($error === null && $steps !== []): ?>
             <div class="pricemap-time" id="pricemap-time" hidden>
                 <div class="pricemap-time-header">
                     <label for="pricemap-slider"><?= $sliderLabel ?></label>
@@ -228,7 +218,19 @@ $intervalDate = static fn (string $key): array => match ($key) {
                 <div class="pricemap-time-range" aria-hidden="true"><span><?= $meanLabel ?></span><span><?= View::e($steps[array_key_last($steps)]['label']) ?></span></div>
                 <p class="pricemap-delivery-note" id="pricemap-delivery-note" hidden></p>
             </div>
-        <?php elseif ($interval === 'day' && $available !== []): ?>
+        <?php endif; ?>
+        <?php if ($chartView === 'map'): ?>
+            <div class="pricemap-scale" id="pricemap-scale" aria-label="Preisskala in Euro je Megawattstunde"<?= $available === [] ? ' hidden' : '' ?>>
+                <span id="pricemap-min"><?= $available === [] ? '' : $formatPrice(min($available)) ?></span>
+                <span id="pricemap-gradient" class="pricemap-gradient<?= $available !== [] && min($available) === max($available) ? ' pricemap-gradient-uniform' : '' ?>" aria-hidden="true"></span>
+                <span id="pricemap-max"><?= $available === [] ? '' : $formatPrice(max($available)) ?></span>
+            </div>
+        <?php endif; ?>
+    </header>
+    <?php if ($error !== null): ?>
+        <p class="notice" role="alert"><?= View::e($error) ?></p>
+    <?php else: ?>
+        <?php if ($steps === [] && $interval === 'day' && $available !== []): ?>
             <p class="notice">Für diesen Liefertag sind nur Tagesmittel verfügbar.</p>
         <?php endif; ?>
         <p id="pricemap-no-prices" class="notice"<?= $available !== [] ? ' hidden' : '' ?>>Für diese Auswahl liegen keine Preise vor.</p>

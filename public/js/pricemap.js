@@ -64,10 +64,14 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
             row.source.textContent = market?.source ?? '';
             row.source.hidden = !market?.source;
         }
-        const label = isOverview && overview.startsAt <= now && future
+        const includesFuture = isOverview && overview.startsAt <= now && future;
+        const deliveryLabel = priceDeliveryLabel(selection, now);
+        const label = includesFuture
             ? `${selection.label} · enthält Day-Ahead-Preise für künftige Lieferzeiten`
-            : priceDeliveryLabel(selection, now);
-        document.querySelector('#pricemap-mode').textContent = label;
+            : deliveryLabel;
+        const visibleLabel = includesFuture ? `${selection.label} · mit Day-Ahead`
+            : deliveryLabel === selection.label ? selection.label : `${selection.label} · Day-Ahead`;
+        document.querySelector('#pricemap-mode').textContent = visibleLabel;
         document.querySelector('#pricemap-count').textContent = available;
         document.querySelector('#pricemap-zone-count').textContent = rows.length - selection.hiddenZones.length;
         document.querySelector('#pricemap-no-prices').hidden = available > 0;
@@ -87,7 +91,9 @@ function priceTimeline({ overview, steps, meanMetric, stepMetric }) {
                 deliveryNote.textContent = `Day-Ahead · bevorstehende Lieferung ab ${steps[future.first].label}`;
             }
             slider.setAttribute('aria-valuetext', label);
-            document.querySelector('#pricemap-time-value').value = label;
+            const output = document.querySelector('#pricemap-time-value');
+            output.value = visibleLabel;
+            output.title = label;
             document.querySelector('#pricemap-reset').disabled = isOverview;
         }
         updateView({ markets, selection, index, low, high, now });

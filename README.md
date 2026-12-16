@@ -151,7 +151,9 @@ Die Zonenauswahl steht direkt über dem Liniendiagramm. Sie zeigt nur Gebotszone
 
 Die Preisachse im Linien- und Balkendiagramm verwendet Vielfache von 10 €/MWh als Grenzen und Beschriftungen. Tooltip und Preistabelle zeigen die Preise mit zwei Nachkommastellen.
 
-Preise für bevorstehende Lieferzeiten sind veröffentlichte Day-Ahead-Preise. Der Regler markiert den Bereich mit verfügbaren künftigen Preisen und nennt den ersten Lieferzeitpunkt. Im Liniendiagramm markieren eine getönte Fläche und eine gestrichelte Grenze den entsprechenden Bereich der ausgewählten Zonen. Die Anzeige rückt beim Beginn eines Lieferintervalls weiter. [EPEX SPOT zum Day-Ahead-Handel](https://www.epexspot.com/sites/default/files/2024-02/Trading%20brochure%202024.pdf#page=5)
+Preise für bevorstehende Lieferzeiten sind veröffentlichte Day-Ahead-Preise. Der Regler steht neben der Zeitraumüberschrift und nennt den ersten Lieferzeitpunkt mit verfügbaren künftigen Preisen. Im Liniendiagramm markieren eine getönte Fläche und eine gestrichelte Grenze den entsprechenden Bereich der ausgewählten Zonen. Die Anzeige rückt beim Beginn eines Lieferintervalls weiter. [EPEX SPOT zum Day-Ahead-Handel](https://www.epexspot.com/sites/default/files/2024-02/Trading%20brochure%202024.pdf#page=5)
+
+Die Zahl der Gebotszonen steht auf einer eigenen Zeile. Die Position des Reglers und der Day-Ahead-Markierung bleibt beim Ändern der Auswahl stabil.
 
 ### Darstellung der Erzeugungsdaten
 

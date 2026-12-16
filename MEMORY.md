@@ -299,3 +299,7 @@
 - Die Preisachse im Linien- und Balkendiagramm verwendet Zehnerwerte ohne Nachkommastellen. Die Grenzen werden nach außen gerundet. Das ausgelieferte JavaScript wurde mit dem Screenshot-Wertebereich, negativen und konstanten Preisen sowie der Nulllinie und dem Centformat geprüft.
 
 - Veröffentlichte Preise für künftige Lieferzeiten sind am Zeitregler und im Liniendiagramm als Day-Ahead markiert. Der erste verfügbare künftige Lieferzeitpunkt wird beschriftet und die Markierung rückt mit dem Lieferbeginn weiter. HTTP-Daten und JavaScript mit Tages- und Monatsdaten, Zeitumstellung, Lieferzeitwechsel und fehlenden Preisen geprüft.
+
+- Der Zeitregler steht samt Beschriftung, Reset und Day-Ahead-Hinweis neben der Preisüberschrift. Bei wenig Platz bricht er im selben Kopfbereich um. PHP- und CSS-Syntax sowie HTTP-Ausgabe für Karte, Linien, Balken und ungültige Liefertage geprüft.
+
+- Die Anzahl der Gebotszonen steht auf einer eigenen Zeile. Die Kopfspalte hat eine feste Breite und die Beschriftung über dem Regler bleibt einzeilig, damit sich Regler und Markierung beim Ziehen nicht verschieben. PHP-, JavaScript- und CSS-Syntax sowie wiederholte Wechsel über die Day-Ahead-Grenze und das Weiterrücken zum tatsächlichen Lieferbeginn geprüft.
