@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 final class EnergyMix
 {
+    public const CATEGORY_ORDER = ['Erneuerbare', 'Fossile', 'Kernenergie', 'Sonstige'];
+
     private const GROUP_COLORS = [
         'Fossile' => '#8e5840',
         'Erneuerbare' => '#176e60',

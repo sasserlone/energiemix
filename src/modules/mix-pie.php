@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 $displayAmount = static fn (float $value): string => $value < 0.05 ? '< 0,1' : View::decimal($value);
-$hasGroups = isset($mix['shares'][0]['members']);
+$shares = $mix['shares'];
+$categoryOrder = array_flip(EnergyMix::CATEGORY_ORDER);
+$unlistedRank = $categoryOrder['Sonstige'];
+$categoryOrder['Sonstige']++;
+usort($shares, static fn (array $a, array $b): int => ($categoryOrder[$a['label']] ?? $unlistedRank)
+    <=> ($categoryOrder[$b['label']] ?? $unlistedRank));
+$hasGroups = isset($shares[0]['members']);
 
 $stops = [];
 $start = 0.0;
-foreach ($mix['shares'] ?? [] as $share) {
+foreach ($shares as $share) {
     $end = $start + $share['percent'];
     $stops[] = sprintf('%s %.8F%%, %s %.8F%%', $share['color'], $start, $share['color'], $end);
     $start = $end;
@@ -33,7 +39,7 @@ foreach ($mix['shares'] ?? [] as $share) {
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($mix['shares'] as $index => $share): ?>
+                <?php foreach ($shares as $index => $share): ?>
                     <?php
                     $members = $share['members'] ?? [];
                     $memberIds = array_map(static fn (int $member): string => "mix-group-$index-$member", array_keys($members));

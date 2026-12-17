@@ -179,6 +179,8 @@ Der Strommix ordnet jeder Erzeugungsreihe über `energy_source_group.energy_sour
 
 Die Tooltips der Balken- und Flächendiagramme zeigen pro Zeitraum alle in der Legende aufgeführten Energieträger in je einer Zeile, entsprechend ihrer Lage im Diagramm von oben nach unten. Energieträger ohne Beitrag zum jeweiligen Zeitraum erscheinen mit null.
 
+Im Tortendiagramm und in der zugehörigen Tabelle stehen Erneuerbare immer zuerst. Danach folgen Fossile, gegebenenfalls Kernenergie und zuletzt Sonstige.
+
 In den Tabellen neben der Torte lassen sich die Gruppen per Mausklick oder Tastatur aufklappen. Die eingerückten Reihen zeigen die GWh je Energieträger und dessen Anteil an der gesamten Erzeugung des gewählten Zeitraums.
 
 Die Stundenbalken öffnen standardmäßig in GWh (`view=bars&unit=gwh`). In der Prozentansicht (`view=bars&unit=percent`) steht ein voller Balken für die gesamte erfasste Erzeugung dieser Stunde. Bei unvollständigen Stunden beziehen sich die Anteile auf die verfügbaren Messwerte. Beim Datums- oder Diagrammwechsel bleibt die Einheit ausgewählt.

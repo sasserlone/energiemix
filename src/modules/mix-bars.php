@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $stackPalette = match ($sourceGroups === null ? 'detail' : $mixResolution) {
-    'category' => array_fill_keys(['Erneuerbare', 'Fossile', 'Kernenergie', 'Sonstige'], null),
+    'category' => array_fill_keys(EnergyMix::CATEGORY_ORDER, null),
     'group' => [
         'Wind' => '#176e60', 'Solar' => '#83ba59', 'Biomasse' => '#45863c',
         'Wasserkraft' => '#248e85', 'Speicher' => '#5bb3a0', 'Geothermie' => '#2e7050',

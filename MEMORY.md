@@ -317,3 +317,5 @@
 - Am 17.12.2026 antwortete die Energy-Charts-API mit HTTP 503. Der Tagesmix nutzt bei einem API-Ausfall die Erzeugungsmesswerte aus dem Wochen-Webdiagramm desselben Anbieters. Der gemeinsame Tagescache hält erfolgreiche Datenstände fünf Minuten bereit und erhält den jüngsten Stand desselben Liefertags bei Abruffehlern. HTTP 200 für Torte, Balken und Fläche mit 37 von 96 Intervallen bis 09:15 Uhr, unveränderte historische Ansicht sowie Cache und Messwertzuordnung geprüft.
 
 - Die API bleibt Hauptquelle. Während eines Ausfalls kennzeichnet der Tagesmix den Ersatzstand und prüft bei Seitenaufrufen nach einer Minute erneut zuerst die API. Den Wechsel von HTTP 503 zum erfolgreichen API-Abruf mit simulierten Antworten sowie den gekennzeichneten Ersatzstand auf der öffentlichen Seite geprüft.
+
+- Die Strommix-Torte und ihre Tabelle zeigen Erneuerbare, Fossile, gegebenenfalls Kernenergie und zuletzt Sonstige. Die feste Kategorienreihenfolge ist mit den gestapelten Diagrammen geteilt. PHP-Test mit kleinstem Erneuerbarenanteil sowie HTTP-Ausgabe aller vier Zeiträume und eines Tages ohne Kernenergie geprüft.
