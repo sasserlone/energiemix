@@ -3,17 +3,22 @@
 declare(strict_types=1);
 
 $displayAmount = static fn (float $value): string => $value < 0.05 ? '< 0,1' : View::decimal($value);
-$shares = $mix['shares'];
-$categoryOrder = array_flip(EnergyMix::CATEGORY_ORDER);
-$unlistedRank = $categoryOrder['Sonstige'];
-$categoryOrder['Sonstige']++;
-usort($shares, static fn (array $a, array $b): int => ($categoryOrder[$a['label']] ?? $unlistedRank)
-    <=> ($categoryOrder[$b['label']] ?? $unlistedRank));
-$hasGroups = isset($shares[0]['members']);
+$sources = array_column($mix['shares'], null, 'label');
+$seriesResolution = $sourceGroups === null ? 'detail' : 'category';
+require __DIR__ . '/mix-series.php';
+$categoryShares = array_values($sources);
+$hasGroups = isset($categoryShares[0]['members']);
+
+if ($mixResolution !== 'category') {
+    $pieMix = EnergyMix::summarize($mix['sourceTotals'], $pieSourceGroups);
+    $sources = array_column($pieMix['shares'], null, 'label');
+    $seriesResolution = $pieSourceGroups === null ? 'detail' : $mixResolution;
+    require __DIR__ . '/mix-series.php';
+}
 
 $stops = [];
 $start = 0.0;
-foreach ($shares as $share) {
+foreach ($sources as $share) {
     $end = $start + $share['percent'];
     $stops[] = sprintf('%s %.8F%%, %s %.8F%%', $share['color'], $start, $share['color'], $end);
     $start = $end;
@@ -21,6 +26,9 @@ foreach ($shares as $share) {
 ?>
 <div class="mix">
     <figure class="figure">
+        <div class="mix-pie-controls">
+            <?php require __DIR__ . '/mix-resolution.php'; ?>
+        </div>
         <div class="pie" aria-hidden="true"
             style="--slices: <?= View::e(implode(', ', $stops)) ?>"></div>
         <figcaption class="total">
@@ -39,7 +47,7 @@ foreach ($shares as $share) {
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($shares as $index => $share): ?>
+                <?php foreach ($categoryShares as $index => $share): ?>
                     <?php
                     $members = $share['members'] ?? [];
                     $memberIds = array_map(static fn (int $member): string => "mix-group-$index-$member", array_keys($members));

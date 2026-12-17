@@ -452,6 +452,7 @@ tbody tr:last-child > * { border-bottom: 0; }
     align-items: center;
     gap: 0.5rem;
 }
+.mix-pie-controls { justify-self: end; }
 
 .period-price-toggle {
     padding: 0.45rem 0.65rem;

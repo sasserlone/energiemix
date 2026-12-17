@@ -2,32 +2,8 @@
 
 declare(strict_types=1);
 
-$stackPalette = match ($sourceGroups === null ? 'detail' : $mixResolution) {
-    'category' => array_fill_keys(EnergyMix::CATEGORY_ORDER, null),
-    'group' => [
-        'Wind' => '#176e60', 'Solar' => '#83ba59', 'Biomasse' => '#45863c',
-        'Wasserkraft' => '#248e85', 'Speicher' => '#5bb3a0', 'Geothermie' => '#2e7050',
-        'Kohle' => '#8e5840', 'Erdgas' => '#bd7955', 'Mineralöl' => '#de9e7a',
-        'Kohlengas' => '#754b48', 'Kohlegas' => '#754b48',
-        'Kernenergie' => '#b3ad63', 'Müll' => '#6d7575', 'Sonstige' => '#a5aba8',
-    ],
-    'detail' => [
-        'Wind an Land' => '#176e60', 'Wind auf See' => '#34a695', 'Solarenergie' => '#83ba59',
-        'Biomasse' => '#45863c', 'Laufwasser' => '#248e85', 'Speicherwasser' => '#5bb3a0',
-        'Pumpspeicher' => '#2d7d79', 'Geothermie' => '#2e7050',
-        'Steinkohle' => '#784833', 'Braunkohle' => '#a56447', 'Erdgas' => '#bd7955',
-        'Mineralöl' => '#de9e7a', 'Kohlegas' => '#754b48',
-        'Kernenergie' => '#b3ad63', 'Abfall' => '#6d7575', 'Sonstige' => '#a5aba8',
-    ],
-};
-$stackOrder = array_flip(array_keys($stackPalette));
-$unlistedRank = $stackOrder['Sonstige'];
-$stackOrder['Sonstige']++;
-uksort($sources, static fn (string $a, string $b): int => (($stackOrder[$a] ?? $unlistedRank) <=> ($stackOrder[$b] ?? $unlistedRank)) ?: strcmp($a, $b));
-foreach ($sources as $label => &$source) {
-    $source['color'] = $stackPalette[$label] ?? $source['color'];
-}
-unset($source);
+$seriesResolution = $sourceGroups === null ? 'detail' : $mixResolution;
+require __DIR__ . '/mix-series.php';
 
 $maximum = max([0, ...array_column($bars, 'total')]);
 $showArea = $chartView === 'area';
@@ -41,7 +17,7 @@ if ($showPrice) {
     require __DIR__ . '/mix-price-data.php';
 }
 $hasPrices = $priceDetails !== [];
-$priceToggleQuery = http_build_query($barUnitQuery + ['unit' => $barMetric] + $resolutionQuery + ($showPrice ? [] : ['price' => '1']));
+$priceToggleQuery = http_build_query($mixChartQuery + ['unit' => $barMetric] + $resolutionQuery + ($showPrice ? [] : ['price' => '1']));
 foreach ($bars as $index => $bar) {
     $segments = [];
     $values = [];
@@ -63,16 +39,11 @@ foreach ($bars as $index => $bar) {
     <div class="period-chart-header">
         <div class="period-unit"><?= View::e($axisLabel) ?></div>
         <div class="period-chart-controls">
-            <nav class="period-views" aria-label="Aufschlüsselung der Energieträger">
-                <?php foreach ($mixResolutions as $resolution => $label): ?>
-                    <?php $query = http_build_query($barUnitQuery + ['unit' => $barMetric, 'resolution' => $resolution] + $priceQuery); ?>
-                    <a href="?<?= View::e($query) ?>"<?= $resolution === $mixResolution ? ' aria-current="true"' : '' ?>><?= View::e($label) ?></a>
-                <?php endforeach; ?>
-            </nav>
+            <?php require __DIR__ . '/mix-resolution.php'; ?>
             <a class="period-price-toggle" href="?<?= View::e($priceToggleQuery) ?>">Börsenstrompreis <?= $showPrice ? 'ausblenden' : 'einblenden' ?></a>
             <nav class="period-views" aria-label="Diagrammeinheit">
                 <?php foreach (['gwh' => 'GWh', 'percent' => 'Prozent'] as $unit => $unitLabel): ?>
-                    <?php $query = http_build_query($barUnitQuery + ['unit' => $unit] + $priceQuery + $resolutionQuery); ?>
+                    <?php $query = http_build_query($mixChartQuery + ['unit' => $unit] + $priceQuery + $resolutionQuery); ?>
                     <a href="?<?= View::e($query) ?>"<?= $unit === $barMetric ? ' aria-current="true"' : '' ?>><?= $unitLabel ?></a>
                 <?php endforeach; ?>
             </nav>

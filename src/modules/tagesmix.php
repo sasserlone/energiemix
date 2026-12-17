@@ -26,10 +26,14 @@ if ($day === null || $day > $today) {
 } else {
     $history = null;
     $sourceGroups = null;
+    $pieSourceGroups = null;
     try {
         $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
         if (!$includeHours || $mixResolution !== 'detail') {
             $sourceGroups = $history->sourceGroups($includeHours && $mixResolution === 'group');
+        }
+        if (!$includeHours && $mixResolution === 'group') {
+            $pieSourceGroups = $history->sourceGroups(true);
         }
     } catch (Exception $exception) {
         error_log('Energiemix: Energieträgergruppen konnten nicht gelesen werden (' . get_class($exception) . ').');
@@ -64,6 +68,7 @@ if ($day === null || $day > $today) {
 }
 
 $date = $day->format('Y-m-d');
+$mixChartQuery = $mixRoute + ['date' => $date, 'view' => $chartView];
 $mixReference = $day;
 $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
 ?>

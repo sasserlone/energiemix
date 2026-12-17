@@ -1,5 +1,24 @@
 <!-- Lucide cdf6b02c6719a431274ba775bf8a40c72eaac7a0. See lucide-LICENSE.txt. -->
 <svg xmlns="http://www.w3.org/2000/svg">
+    <symbol id="layers-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z" />
+        <path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845" />
+    </symbol>
+    <symbol id="group" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7V5c0-1.1.9-2 2-2h2" />
+        <path d="M17 3h2c1.1 0 2 .9 2 2v2" />
+        <path d="M21 17v2c0 1.1-.9 2-2 2h-2" />
+        <path d="M7 21H5c-1.1 0-2-.9-2-2v-2" />
+        <rect width="7" height="5" x="7" y="7" rx="1" />
+        <rect width="7" height="5" x="10" y="12" rx="1" />
+    </symbol>
+    <symbol id="list-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 5h13" />
+        <path d="M13 12h8" />
+        <path d="M13 19h8" />
+        <path d="M3 10a2 2 0 0 0 2 2h3" />
+        <path d="M3 5v12a2 2 0 0 0 2 2h3" />
+    </symbol>
     <symbol id="chart-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 3v16a2 2 0 0 0 2 2h16" />
         <path d="M18 17V9" />

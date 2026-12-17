@@ -14,7 +14,11 @@ $requestedVariant = is_string($requestedModule) && isset($mixVariants[$requested
 $mixVariant = is_string($requestedVariant) && isset($mixVariants[$requestedVariant]) ? $requestedVariant : 'tagesmix';
 $mixRoute = ['modul' => 'strommix', 'mix' => $mixVariant];
 $period = $mixVariants[$mixVariant]['period'];
-$mixResolutions = ['category' => 'Kategorie', 'group' => 'Gruppiert', 'detail' => 'Detail'];
+$mixResolutions = [
+    'category' => ['Kategorie', 'layers-2'],
+    'group' => ['Gruppiert', 'group'],
+    'detail' => ['Detail', 'list-tree'],
+];
 $requestedResolution = $_GET['resolution'] ?? null;
 $mixResolution = is_string($requestedResolution) && isset($mixResolutions[$requestedResolution]) ? $requestedResolution : 'category';
 $resolutionQuery = ['resolution' => $mixResolution];

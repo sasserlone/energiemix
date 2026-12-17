@@ -319,3 +319,7 @@
 - Die API bleibt Hauptquelle. Während eines Ausfalls kennzeichnet der Tagesmix den Ersatzstand und prüft bei Seitenaufrufen nach einer Minute erneut zuerst die API. Den Wechsel von HTTP 503 zum erfolgreichen API-Abruf mit simulierten Antworten sowie den gekennzeichneten Ersatzstand auf der öffentlichen Seite geprüft.
 
 - Die Strommix-Torte und ihre Tabelle zeigen Erneuerbare, Fossile, gegebenenfalls Kernenergie und zuletzt Sonstige. Die feste Kategorienreihenfolge ist mit den gestapelten Diagrammen geteilt. PHP-Test mit kleinstem Erneuerbarenanteil sowie HTTP-Ausgabe aller vier Zeiträume und eines Tages ohne Kernenergie geprüft.
+
+- Kategorie, Gruppiert und Detail erscheinen als Lucide-Symbolbuttons mit Tooltip in Torte, Balken und Fläche. Die Torte und ihre Tabelle übernehmen Aufschlüsselung, Reihenfolge und Farben der gemeinsamen Zeitreihenansicht. PHP-, CSS- und SVG-Syntax sowie 36 HTTP-Kombinationen aus Diagramm, Zeitraum und Aufschlüsselung geprüft.
+
+- Die drei Tortenbuttons stehen im linken Diagrammbereich und ändern die Aufschlüsselung der Sektoren. Die Tabelle rechts verwendet unabhängig davon die Kategorien. Die identische Tabellenausgabe und die unterschiedlichen Sektoren in zwölf Tortenansichten sowie Balken und Flächen per HTTP geprüft.

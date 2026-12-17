@@ -296,6 +296,7 @@ final class EnergyMix
         self::mergeIndicatorStats($indicatorTotals, $indicatorStats, $minutes);
 
         $result = self::summarize($totals, $sourceGroups) + [
+            'sourceTotals' => $totals,
             'intervals' => count($observed),
             'dayIntervals' => intdiv($end - $start, $interval),
             'until' => $observed === [] ? null : $day->setTimestamp(max($observed)),

@@ -22,6 +22,7 @@ $showPrice = ($_GET['price'] ?? null) === '1';
 $priceQuery = $showPrice ? ['price' => '1'] : [];
 $columnMixes = [];
 $sourceGroups = null;
+$pieSourceGroups = null;
 $periodTotals = [];
 $indicatorTotals = [];
 $storedIntervals = 0;
@@ -42,6 +43,9 @@ if ($error === null) {
         $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
         if ($chartView === 'pie' || $mixResolution !== 'detail') {
             $sourceGroups = $history->sourceGroups($chartView !== 'pie' && $mixResolution === 'group');
+        }
+        if ($chartView === 'pie' && $mixResolution === 'group') {
+            $pieSourceGroups = $history->sourceGroups(true);
         }
         if ($isAll && ($bounds = $history->dateBounds()) !== null) {
             $selected = new DateTimeImmutable(substr($bounds['start_date'], 0, 4) . '-01-01', $berlin);
@@ -89,6 +93,7 @@ $periodQuery = $mixRoute;
 if (!$isAll) {
     $periodQuery[$period] = $periodValue;
 }
+$mixChartQuery = $periodQuery + ['view' => $chartView];
 $mixReference = $isAll ? $now : $selected;
 $daysInPeriod = (int) $selected->diff($next)->format('%a');
 $columns = $isAll ? (int) $selected->diff($next)->format('%y') : ($isYear ? 12 : $daysInPeriod);
@@ -133,6 +138,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
     <?php elseif ($chartView === 'pie'): ?>
         <?php
         $mix = $periodMix + [
+            'sourceTotals' => $periodTotals,
             'indicators' => EnergyMix::summarizeIndicators($indicatorTotals),
             'intervals' => $storedIntervals,
             'dayIntervals' => $storedIntervals,
@@ -191,7 +197,6 @@ $sources = array_column($periodMix['shares'], null, 'label');
 
         $axisIncrement = 100;
         $barUnit = $isAll ? 'Jahr' : ($isYear ? 'Monat' : 'Tag');
-        $barUnitQuery = $periodQuery + ['view' => $chartView];
         $priceStart = $selected;
         $priceEnd = $next;
         $chartLabel = ($isAll ? 'Jahreswerte' : ($isYear ? 'Monatswerte' : 'Tageswerte')) . ' für ' . $periodLabel;
