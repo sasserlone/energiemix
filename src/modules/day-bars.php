@@ -37,9 +37,7 @@ for ($hour = $midnight; $hour < $endOfDay; $hour += 3600) {
             $description .= ' ' . $hourMix['intervals'] . ' von ' . $expected . ' Intervallen mit Daten.';
         }
         foreach ($hourMix['shares'] as $share) {
-            $source = $share['label'];
-            $sources[$source] ??= ['color' => $share['color'], 'gwh' => 0.0];
-            $sources[$source]['gwh'] += $share['gwh'];
+            $sources[$share['label']] ??= ['color' => $share['color']];
         }
     }
 
@@ -53,7 +51,6 @@ for ($hour = $midnight; $hour < $endOfDay; $hour += 3600) {
     ];
 }
 
-uasort($sources, static fn (array $a, array $b): int => $b['gwh'] <=> $a['gwh']);
 if ($hasMissingHours) {
     $barNotes[] = 'Die grauen Striche markieren Stunden ohne Messwerte.';
 }

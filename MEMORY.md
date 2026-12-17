@@ -303,3 +303,13 @@
 - Der Zeitregler steht samt Beschriftung, Reset und Day-Ahead-Hinweis neben der Preisüberschrift. Bei wenig Platz bricht er im selben Kopfbereich um. PHP- und CSS-Syntax sowie HTTP-Ausgabe für Karte, Linien, Balken und ungültige Liefertage geprüft.
 
 - Die Anzahl der Gebotszonen steht auf einer eigenen Zeile. Die Kopfspalte hat eine feste Breite und die Beschriftung über dem Regler bleibt einzeilig, damit sich Regler und Markierung beim Ziehen nicht verschieben. PHP-, JavaScript- und CSS-Syntax sowie wiederholte Wechsel über die Day-Ahead-Grenze und das Weiterrücken zum tatsächlichen Lieferbeginn geprüft.
+
+- Die Strommix-Balken und -Flächen stapeln Erneuerbare unten, darüber Fossile und gegebenenfalls Kernenergie oder weitere Gruppen. Sonstige stehen oben. Die gemeinsame Sortierung gilt für vier Zeiträume und beide Einheiten. 16 HTTP-Ansichten sowie ein kleiner Erneuerbarenanteil im PHP-Test geprüft.
+
+- Die MariaDB-Tabelle `energy_source_group` verwendet `energy_category` für die Strommix-Kategorien und `energy_group` für die feinere Zuordnung. PHP-Abfrage und Installationsschema an das tatsächliche Schema angepasst. Den Datenbankzugriff, alle vier Strommix-Intervalle sowie das wiederholte Einspielen der Startzuordnungen in einer temporären Tabelle geprüft.
+
+- Vor der Börsenpreis-Schaltfläche bieten Balken und Flächen „Kategorie“, „Gruppiert“ und „Detail“. Kategorie nutzt die bisherigen Farben. Gruppen und Einzelreihen folgen einer festen Reihenfolge und verwenden Farbtöne ihrer Kategorien. Die Auswahl bleibt in Diagramm-, Intervall-, Datums-, Einheiten- und Preislinks erhalten. PHP-Syntax und 24 HTTP-Kombinationen sowie Kategorien im Tortendiagramm geprüft.
+
+- Die Tooltips in Strommix-Balken und -Flächen führen je Zeitraum alle Energieträger der gewählten Aufschlüsselung mit einer Zeile pro Wert auf. Balkensegmente übernehmen den Tooltip der ganzen Spalte. PHP-Syntax und HTTP-Ausgabe in beiden Diagrammen, drei Auflösungen und beiden Einheiten geprüft.
+
+- Die Strommix-Tooltips folgen dem Stapel von oben nach unten. Die Hinweise zum Öffnen feinerer Ansichten wurden aus den Texten entfernt. PHP-Syntax und HTTP-Ausgabe für beide Diagrammtypen in allen vier Zeiträumen geprüft, einschließlich der Detailverweise.

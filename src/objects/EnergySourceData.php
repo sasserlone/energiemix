@@ -11,12 +11,13 @@ final class EnergySourceData
     }
 
     /** @return array<string, string> */
-    public function sourceGroups(): array
+    public function sourceGroups(bool $useGroups = false): array
     {
         $groups = [];
-        $rows = $this->pdo->query('SELECT energy_source, energy_typ FROM energy_source_group ORDER BY id');
+        $column = $useGroups ? 'energy_group' : 'energy_category';
+        $rows = $this->pdo->query("SELECT energy_source, $column AS group_name FROM energy_source_group ORDER BY id");
         foreach ($rows as $row) {
-            $group = trim($row['energy_typ']);
+            $group = trim($row['group_name']);
             if ($group !== '') {
                 $groups[$row['energy_source']] ??= $group;
             }

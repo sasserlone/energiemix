@@ -40,7 +40,9 @@ $next = $selected->modify($isYear || $isAll ? '+1 year' : '+1 month');
 if ($error === null) {
     try {
         $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
-        $sourceGroups = $history->sourceGroups();
+        if ($chartView === 'pie' || $mixResolution !== 'detail') {
+            $sourceGroups = $history->sourceGroups($chartView !== 'pie' && $mixResolution === 'group');
+        }
         if ($isAll && ($bounds = $history->dateBounds()) !== null) {
             $selected = new DateTimeImmutable(substr($bounds['start_date'], 0, 4) . '-01-01', $berlin);
             $lastYear = new DateTimeImmutable(substr($bounds['end_date'], 0, 4) . '-01-01', $berlin);
@@ -105,7 +107,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
         <?php require __DIR__ . '/mix-variants.php'; ?>
         <?php if ($error === null && $columnMixes !== []): ?>
             <?php
-            $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery;
+            $chartQuery = $periodQuery + ['unit' => $barMetric] + $priceQuery + $resolutionQuery;
             require __DIR__ . '/chart-views.php';
             ?>
         <?php endif; ?>
@@ -115,7 +117,7 @@ $sources = array_column($periodMix['shares'], null, 'label');
             $dateFormat = $periodFormat;
             $dateLimit = $current;
             $dateReference = $selected;
-            $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+            $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery + $resolutionQuery;
             require __DIR__ . '/period-date-form.php';
             ?>
         <?php endif; ?>
@@ -148,8 +150,8 @@ $sources = array_column($periodMix['shares'], null, 'label');
         $columnPlural = $isAll ? 'Jahre' : ($isYear ? 'Monate' : 'Tage');
         $detailVariant = $isAll ? 'jahresmix' : ($isYear ? 'monatsmix' : 'tagesmix');
         $detailQuery = ['modul' => 'strommix', 'mix' => $detailVariant];
-        if ($chartView === 'area' || $showPrice) {
-            $detailQuery += ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+        if ($chartView === 'area' || $showPrice || $mixResolution !== 'category') {
+            $detailQuery += ['view' => $chartView, 'unit' => $barMetric] + $priceQuery + $resolutionQuery;
         }
         if (count($columnMixes) < $columns) {
             $barNotes[] = 'Die grauen Striche markieren ' . $columnPlural . ' ohne gespeicherte Daten.';
@@ -171,7 +173,6 @@ $sources = array_column($periodMix['shares'], null, 'label');
                     $columnLabel .= '*';
                     $description .= ' ' . $columnData['days'] . ' von ' . $expectedDays . ' Tagen mit Daten.';
                 }
-                $description .= $isAll ? ' Jahresmix öffnen' : ($isYear ? ' Monatsmix öffnen' : ' Tagesmix öffnen');
             }
             $bars[] = [
                 'datetime' => $key,

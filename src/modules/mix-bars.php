@@ -2,6 +2,33 @@
 
 declare(strict_types=1);
 
+$stackPalette = match ($sourceGroups === null ? 'detail' : $mixResolution) {
+    'category' => array_fill_keys(['Erneuerbare', 'Fossile', 'Kernenergie', 'Sonstige'], null),
+    'group' => [
+        'Wind' => '#176e60', 'Solar' => '#83ba59', 'Biomasse' => '#45863c',
+        'Wasserkraft' => '#248e85', 'Speicher' => '#5bb3a0', 'Geothermie' => '#2e7050',
+        'Kohle' => '#8e5840', 'Erdgas' => '#bd7955', 'Mineralöl' => '#de9e7a',
+        'Kohlengas' => '#754b48', 'Kohlegas' => '#754b48',
+        'Kernenergie' => '#b3ad63', 'Müll' => '#6d7575', 'Sonstige' => '#a5aba8',
+    ],
+    'detail' => [
+        'Wind an Land' => '#176e60', 'Wind auf See' => '#34a695', 'Solarenergie' => '#83ba59',
+        'Biomasse' => '#45863c', 'Laufwasser' => '#248e85', 'Speicherwasser' => '#5bb3a0',
+        'Pumpspeicher' => '#2d7d79', 'Geothermie' => '#2e7050',
+        'Steinkohle' => '#784833', 'Braunkohle' => '#a56447', 'Erdgas' => '#bd7955',
+        'Mineralöl' => '#de9e7a', 'Kohlegas' => '#754b48',
+        'Kernenergie' => '#b3ad63', 'Abfall' => '#6d7575', 'Sonstige' => '#a5aba8',
+    ],
+};
+$stackOrder = array_flip(array_keys($stackPalette));
+$unlistedRank = $stackOrder['Sonstige'];
+$stackOrder['Sonstige']++;
+uksort($sources, static fn (string $a, string $b): int => (($stackOrder[$a] ?? $unlistedRank) <=> ($stackOrder[$b] ?? $unlistedRank)) ?: strcmp($a, $b));
+foreach ($sources as $label => &$source) {
+    $source['color'] = $stackPalette[$label] ?? $source['color'];
+}
+unset($source);
+
 $maximum = max([0, ...array_column($bars, 'total')]);
 $showArea = $chartView === 'area';
 $showPercent = $barMetric === 'percent';
@@ -14,30 +41,38 @@ if ($showPrice) {
     require __DIR__ . '/mix-price-data.php';
 }
 $hasPrices = $priceDetails !== [];
-$priceToggleQuery = http_build_query($barUnitQuery + ['unit' => $barMetric] + ($showPrice ? [] : ['price' => '1']));
+$priceToggleQuery = http_build_query($barUnitQuery + ['unit' => $barMetric] + $resolutionQuery + ($showPrice ? [] : ['price' => '1']));
 foreach ($bars as $index => $bar) {
     $segments = [];
+    $values = [];
     $scale = $showPercent ? $bar['total'] : $axisMax;
     foreach ($sources as $label => $source) {
-        if ($scale <= 0 || !isset($bar['shares'][$label])) {
-            continue;
-        }
-        $gwh = $bar['shares'][$label];
-        $size = $gwh / $scale * 100;
+        $gwh = $bar['shares'][$label] ?? 0.0;
+        $size = $scale > 0 ? $gwh / $scale * 100 : 0.0;
         $valueLabel = $showPercent ? View::decimal($size) . ' %' : View::decimal($gwh) . ' GWh';
-        $segments[$label] = ['color' => $source['color'], 'size' => $size, 'label' => $label . ': ' . $valueLabel];
+        $values[] = $label . ': ' . $valueLabel;
+        if ($size > 0) {
+            $segments[$label] = ['color' => $source['color'], 'size' => $size];
+        }
     }
     $bars[$index]['segments'] = $segments;
+    $bars[$index]['values'] = $values;
 }
 ?>
 <figure class="period-figure">
     <div class="period-chart-header">
         <div class="period-unit"><?= View::e($axisLabel) ?></div>
         <div class="period-chart-controls">
+            <nav class="period-views" aria-label="Aufschlüsselung der Energieträger">
+                <?php foreach ($mixResolutions as $resolution => $label): ?>
+                    <?php $query = http_build_query($barUnitQuery + ['unit' => $barMetric, 'resolution' => $resolution] + $priceQuery); ?>
+                    <a href="?<?= View::e($query) ?>"<?= $resolution === $mixResolution ? ' aria-current="true"' : '' ?>><?= View::e($label) ?></a>
+                <?php endforeach; ?>
+            </nav>
             <a class="period-price-toggle" href="?<?= View::e($priceToggleQuery) ?>">Börsenstrompreis <?= $showPrice ? 'ausblenden' : 'einblenden' ?></a>
             <nav class="period-views" aria-label="Diagrammeinheit">
                 <?php foreach (['gwh' => 'GWh', 'percent' => 'Prozent'] as $unit => $unitLabel): ?>
-                    <?php $query = http_build_query($barUnitQuery + ['unit' => $unit] + $priceQuery); ?>
+                    <?php $query = http_build_query($barUnitQuery + ['unit' => $unit] + $priceQuery + $resolutionQuery); ?>
                     <a href="?<?= View::e($query) ?>"<?= $unit === $barMetric ? ' aria-current="true"' : '' ?>><?= $unitLabel ?></a>
                 <?php endforeach; ?>
             </nav>
@@ -66,21 +101,19 @@ foreach ($bars as $index => $bar) {
                         <?php else: ?>
                             <?php
                             $tag = $bar['href'] === null ? 'div' : 'a';
-                            $segments = $bar['segments'];
-                            $description = $bar['description'];
-                            if (($showArea || $showPercent || $tag === 'div') && $segments !== []) {
-                                $description .= ' ' . implode(', ', array_column($segments, 'label')) . '.';
+                            $description = [$bar['description'], ...array_reverse($bar['values'])];
+                            if ($priceDescription !== '') {
+                                $description[] = trim($priceDescription);
                             }
                             ?>
                             <<?= $tag ?> class="period-column"
                                 <?php if ($bar['href'] !== null): ?>href="<?= View::e($bar['href']) ?>"<?php else: ?>role="img" tabindex="0"<?php endif; ?>
-                                aria-label="<?= View::e($description . $priceDescription) ?>"
-                                title="<?= View::e(($showArea ? $description : $bar['description']) . $priceDescription) ?>">
+                                aria-label="<?= View::e(implode(' ', $description)) ?>"
+                                title="<?= implode('&#10;', array_map(View::e(...), $description)) ?>">
                                 <span class="period-bar" aria-hidden="true">
                                     <?php if (!$showArea): ?>
-                                        <?php foreach ($segments as $segment): ?>
-                                            <span class="period-segment" style="--tone: <?= $segment['color'] ?>; --size: <?= sprintf('%.8F', $segment['size']) ?>%"
-                                                title="<?= View::e($segment['label'] . $priceDescription) ?>"></span>
+                                        <?php foreach ($bar['segments'] as $segment): ?>
+                                            <span class="period-segment" style="--tone: <?= $segment['color'] ?>; --size: <?= sprintf('%.8F', $segment['size']) ?>%"></span>
                                         <?php endforeach; ?>
                                     <?php endif; ?>
                                 </span>

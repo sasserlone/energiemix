@@ -27,7 +27,9 @@ if ($day === null || $day > $today) {
     $sourceGroups = null;
     try {
         $history = new EnergySourceData($pdo ??= Database::connect(require $projectRoot . '/config/database.php'));
-        $sourceGroups = $history->sourceGroups();
+        if (!$includeHours || $mixResolution !== 'detail') {
+            $sourceGroups = $history->sourceGroups($includeHours && $mixResolution === 'group');
+        }
     } catch (Exception $exception) {
         error_log('Energiemix: Energieträgergruppen konnten nicht gelesen werden (' . get_class($exception) . ').');
     }
@@ -71,7 +73,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         <?php require __DIR__ . '/mix-variants.php'; ?>
         <?php if ($error === null && $hasChartData): ?>
             <?php
-            $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery;
+            $chartQuery = $mixRoute + ['date' => $date, 'unit' => $barMetric] + $priceQuery + $resolutionQuery;
             require __DIR__ . '/chart-views.php';
             ?>
         <?php endif; ?>
@@ -80,7 +82,7 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
         $dateFormat = 'Y-m-d';
         $dateLimit = $today;
         $dateReference = $day;
-        $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+        $formQuery = $mixRoute + ['view' => $chartView, 'unit' => $barMetric] + $priceQuery + $resolutionQuery;
         require __DIR__ . '/period-date-form.php';
         ?>
     </header>

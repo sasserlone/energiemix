@@ -7,7 +7,7 @@ declare(strict_types=1);
     <nav class="period-views" aria-labelledby="mix-interval-label">
         <?php foreach ($mixVariants as $variant => $settings): ?>
             <?php
-            $query = ['modul' => 'strommix', 'mix' => $variant, 'view' => $chartView, 'unit' => $barMetric] + $priceQuery;
+            $query = ['modul' => 'strommix', 'mix' => $variant, 'view' => $chartView, 'unit' => $barMetric] + $priceQuery + $resolutionQuery;
             if ($settings['format'] !== null) {
                 $query[$settings['period']] = $mixReference->format($settings['format']);
             }
