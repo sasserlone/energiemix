@@ -52,7 +52,136 @@ final class EnergyMix
     public static function fetchPublicPower(string $date): array
     {
         $query = http_build_query(['country' => 'de', 'start' => $date, 'end' => $date]);
-        $request = curl_init('https://api.energy-charts.info/v2/public_power?' . $query);
+        $power = self::fetchPowerJson('https://api.energy-charts.info/v2/public_power?' . $query);
+        self::intervalMinutes($power);
+        return $power;
+    }
+
+    public static function fetchCurrentPublicPower(DateTimeImmutable $day): array
+    {
+        $stateDirectory = getenv('ENERGIEMIX_IMPORT_STATE_DIR') ?: '/var/lib/energiemix';
+        $cachePath = $stateDirectory . '/public-power.json';
+        $lock = @fopen($cachePath . '.lock', 'c');
+        if ($lock === false) {
+            return self::refreshCurrentPower($day, null);
+        }
+
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                return self::refreshCurrentPower($day, null);
+            }
+            $cachedJson = is_file($cachePath) ? file_get_contents($cachePath) : false;
+            $cached = $cachedJson === false ? null : json_decode($cachedJson, true);
+            $date = $day->format('Y-m-d');
+            $previous = ($cached['date'] ?? null) === $date ? ($cached['power'] ?? null) : null;
+            $refreshSeconds = ($previous['source'] ?? null) === 'api' && !($previous['stale'] ?? false) ? 300 : 60;
+            if (isset($previous['source']) && time() - ($cached['checkedAt'] ?? 0) < $refreshSeconds) {
+                return $previous;
+            }
+            if ($previous !== null) {
+                $previous['source'] ??= 'cache';
+            }
+
+            $power = self::refreshCurrentPower($day, $previous);
+            $encoded = json_encode(['date' => $date, 'checkedAt' => time(), 'power' => $power], JSON_THROW_ON_ERROR);
+            $temporary = @tempnam($stateDirectory, 'public-power-');
+            if ($temporary !== false) {
+                if (@file_put_contents($temporary, $encoded) !== strlen($encoded) || !@rename($temporary, $cachePath)) {
+                    @unlink($temporary);
+                }
+            }
+            return $power;
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private static function refreshCurrentPower(DateTimeImmutable $day, ?array $previous): array
+    {
+        try {
+            $power = self::fetchPublicPower($day->format('Y-m-d'));
+            $power['source'] = 'api';
+        } catch (RuntimeException $exception) {
+            error_log($exception->getMessage());
+            try {
+                $power = self::fetchPublicPowerChart($day);
+            } catch (RuntimeException $chartException) {
+                if ($previous === null) {
+                    throw $chartException;
+                }
+                error_log($chartException->getMessage());
+                $previous['stale'] = true;
+                return $previous;
+            }
+        }
+        if ($previous !== null && self::latestGenerationTimestamp($previous) > self::latestGenerationTimestamp($power)) {
+            $previous['stale'] = true;
+            return $previous;
+        }
+        return $power;
+    }
+
+    private static function latestGenerationTimestamp(array $power): int
+    {
+        $sources = self::sources();
+        $latest = PHP_INT_MIN;
+        foreach ($power['data'] as $record) {
+            foreach (array_intersect_key($record['values'], $sources) as $value) {
+                if (is_int($value) || is_float($value)) {
+                    $latest = max($latest, self::intervalStart($record)->getTimestamp());
+                    break;
+                }
+            }
+        }
+        return $latest;
+    }
+
+    private static function fetchPublicPowerChart(DateTimeImmutable $day): array
+    {
+        $week = $day->format('o_W');
+        $series = self::fetchPowerJson('https://www.energy-charts.info/charts/power/data/de/week_' . $week . '.json');
+        $timestamps = $series[0]['xAxisValues'] ?? [];
+        $spacing = ($timestamps[1] ?? 0) - ($timestamps[0] ?? 0);
+        if ($spacing <= 0 || $spacing % 60000 !== 0) {
+            throw new UnexpectedValueException('Energy-Charts: Unerwartete Zeitachse im Webdiagramm.');
+        }
+
+        $sources = self::sources();
+        $knownSeries = $sources + self::indicatorDefinitions();
+        $start = $day->getTimestamp();
+        $end = $day->modify('+1 day')->getTimestamp();
+        $today = [];
+        foreach ($timestamps as $index => $milliseconds) {
+            $timestamp = intdiv($milliseconds, 1000);
+            if ($timestamp >= $start && $timestamp < $end) {
+                $today[$index] = ['timestamp' => gmdate(DATE_ATOM, $timestamp), 'values' => []];
+            }
+        }
+        foreach ($series as $item) {
+            $name = $item['name']['en'] ?? '';
+            $key = preg_replace('/[^a-z0-9]+/', '_', strtolower($name));
+            if (!isset($knownSeries[$key]) || !is_array($item['data'] ?? null)) {
+                continue;
+            }
+            foreach ($today as $index => &$record) {
+                $value = $item['data'][$index] ?? null;
+                if (is_int($value) || is_float($value)) {
+                    $record['values'][$key] = $value;
+                }
+            }
+            unset($record);
+        }
+
+        $readings = array_filter($today, static fn (array $record): bool => array_intersect_key($record['values'], $sources) !== []);
+        if ($readings === []) {
+            throw new UnexpectedValueException('Energy-Charts: Keine Erzeugungsmesswerte für heute im Webdiagramm.');
+        }
+        return ['unit' => 'MW', 'interval_minutes' => intdiv($spacing, 60000), 'data' => array_values($readings), 'source' => 'web_chart'];
+    }
+
+    private static function fetchPowerJson(string $url): array
+    {
+        $request = curl_init($url);
         curl_setopt_array($request, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FAILONERROR => true,
@@ -66,7 +195,11 @@ final class EnergyMix
             throw new RuntimeException('Energy-Charts: ' . curl_error($request));
         }
 
-        $power = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $power = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw new UnexpectedValueException('Energy-Charts: Ungültige JSON-Antwort.', previous: $exception);
+        }
         if (!is_array($power)) {
             throw new UnexpectedValueException('Energy-Charts: Unerwartete API-Antwort.');
         }

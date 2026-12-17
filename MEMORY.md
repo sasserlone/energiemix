@@ -313,3 +313,7 @@
 - Die Tooltips in Strommix-Balken und -Flächen führen je Zeitraum alle Energieträger der gewählten Aufschlüsselung mit einer Zeile pro Wert auf. Balkensegmente übernehmen den Tooltip der ganzen Spalte. PHP-Syntax und HTTP-Ausgabe in beiden Diagrammen, drei Auflösungen und beiden Einheiten geprüft.
 
 - Die Strommix-Tooltips folgen dem Stapel von oben nach unten. Die Hinweise zum Öffnen feinerer Ansichten wurden aus den Texten entfernt. PHP-Syntax und HTTP-Ausgabe für beide Diagrammtypen in allen vier Zeiträumen geprüft, einschließlich der Detailverweise.
+
+- Am 17.12.2026 antwortete die Energy-Charts-API mit HTTP 503. Der Tagesmix nutzt bei einem API-Ausfall die Erzeugungsmesswerte aus dem Wochen-Webdiagramm desselben Anbieters. Der gemeinsame Tagescache hält erfolgreiche Datenstände fünf Minuten bereit und erhält den jüngsten Stand desselben Liefertags bei Abruffehlern. HTTP 200 für Torte, Balken und Fläche mit 37 von 96 Intervallen bis 09:15 Uhr, unveränderte historische Ansicht sowie Cache und Messwertzuordnung geprüft.
+
+- Die API bleibt Hauptquelle. Während eines Ausfalls kennzeichnet der Tagesmix den Ersatzstand und prüft bei Seitenaufrufen nach einer Minute erneut zuerst die API. Den Wechsel von HTTP 503 zum erfolgreichen API-Abruf mit simulierten Antworten sowie den gekennzeichneten Ersatzstand auf der öffentlichen Seite geprüft.

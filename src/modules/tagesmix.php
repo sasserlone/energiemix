@@ -17,6 +17,7 @@ $priceQuery = $showPrice ? ['price' => '1'] : [];
 $includeHours = $chartView !== 'pie';
 $mix = null;
 $error = null;
+$powerNotice = null;
 
 if ($day === null || $day > $today) {
     http_response_code(400);
@@ -47,8 +48,13 @@ if ($day === null || $day > $today) {
 
     if ($mix === null) {
         try {
-            $power = EnergyMix::fetchPublicPower($requested);
+            $power = $day == $today ? EnergyMix::fetchCurrentPublicPower($day) : EnergyMix::fetchPublicPower($requested);
             $mix = EnergyMix::calculateDailyMix($power, $day, $now, $includeHours, $sourceGroups);
+            $powerNotice = match (true) {
+                ($power['source'] ?? null) === 'web_chart' => 'Ersatzquelle: Energy-Charts-Webdiagramm',
+                $power['stale'] ?? false => 'Zuletzt gespeicherter Messstand',
+                default => null,
+            };
         } catch (Exception $exception) {
             error_log($exception->getMessage());
             http_response_code(502);
@@ -107,6 +113,9 @@ $hasChartData = ($mix['shares'] ?? []) !== [] || ($mix['hours'] ?? []) !== [];
             <?php else: ?>
                 · Daten für den ganzen Tag
             <?php endif; ?>
+        <?php endif; ?>
+        <?php if ($powerNotice !== null): ?>
+            · <?= View::e($powerNotice) ?>
         <?php endif; ?>
     </p>
 </section>
