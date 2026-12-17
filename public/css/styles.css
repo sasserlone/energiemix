@@ -519,6 +519,63 @@ tbody tr:last-child > * { border-bottom: 0; }
 
 .period-price-axis span { inset-inline: 0 auto; }
 
+.gas-storage-years a[aria-disabled="true"] { color: var(--muted); background: transparent; opacity: 0.6; }
+.gas-storage-chart {
+    --plot-height: clamp(14rem, 34vw, 23rem);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.6rem 0.8rem;
+}
+.gas-storage-plot { display: block; width: 100%; height: var(--plot-height); overflow: visible; }
+.gas-storage-plot line, .gas-storage-plot path { vector-effect: non-scaling-stroke; }
+.gas-storage-plot line { stroke: var(--line); }
+.gas-storage-plot path { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linejoin: round; }
+.gas-storage-current-year path { stroke-width: 2.5; }
+.gas-storage-plot circle { fill: var(--tone); }
+.gas-storage-stage { position: relative; grid-area: 1 / 2; }
+.gas-storage-guide {
+    position: absolute;
+    inset-block: 0;
+    border-inline-start: 1px solid var(--muted);
+    opacity: 0.65;
+    pointer-events: none;
+}
+.gas-storage-tooltip ul {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.gas-storage-tooltip li { display: flex; align-items: baseline; gap: 0.5rem; }
+.gas-storage-tooltip time { font-weight: 650; }
+.gas-storage-comparison {
+    --gas-storage-blue: light-dark(#17639f, #79beff);
+    --gas-storage-orange: light-dark(#a54c07, #ffa76a);
+    --gas-storage-purple: light-dark(#7147aa, #be9df8);
+    --gas-storage-red: light-dark(#a52c59, #f588ae);
+    --gas-storage-olive: light-dark(#68650c, #d6cb60);
+}
+.gas-storage-dates {
+    position: relative;
+    grid-column: 2;
+    min-height: 1.15rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+.gas-storage-dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.gas-storage-dates .axis-start { transform: none; }
+.gas-storage-dates .axis-end { transform: translateX(-100%); }
+.gas-storage-values { margin: 0 clamp(0.85rem, 3vw, 2rem) 1rem; }
+.gas-storage-values summary { cursor: pointer; font-weight: 650; }
+.gas-storage-values table { margin-top: 0.75rem; }
+.gas-storage-table { overflow-x: auto; }
+
+@media (max-width: 34rem) {
+    .gas-storage-dates span:nth-child(even):not(:last-child) { display: none; }
+    .gas-storage-dates-all span:not(:nth-child(4n + 1)) { display: none; }
+}
+
 .period-price-line {
     grid-area: 1 / 2;
     z-index: 1;
@@ -820,7 +877,7 @@ a.period-column time { font-weight: 650; }
 }
 .price-chart-stage { position: relative; }
 .price-chart-scroll { overflow-x: auto; padding-block-start: 0.7rem; }
-.price-chart-tooltip {
+.price-chart-tooltip, .gas-storage-tooltip {
     position: absolute;
     z-index: 1;
     max-inline-size: 100%;

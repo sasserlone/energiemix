@@ -15,6 +15,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    DB_USER=energiemix
    DB_PASSWORD=
    DB_NAME=energiemix
+   AGSI_API_KEY=
    ```
 
    `DB_PASSWORD` mit dem Passwort des MariaDB-Dienstkontos befüllen. Standardmäßig nutzt die Anwendung `localhost`. Optional lassen sich `DB_HOST` und `DB_PORT` konfigurieren. Python verwendet für `localhost` den Socket `/run/mysqld/mysqld.sock`, der sich mit `DB_SOCKET` überschreiben lässt. Gesetzte gleichnamige Umgebungsvariablen haben Vorrang. Bei Werten mit Leerzeichen am Rand den gesamten Wert mit einfachen oder doppelten Anführungszeichen einschließen.
@@ -28,6 +29,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    sudo mariadb energiemix < database/energy_price.sql
    sudo mariadb energiemix < database/energy_price_map.sql
    sudo mariadb energiemix < database/energy_trade.sql
+   sudo mariadb energiemix < database/gas_storage.sql
    ```
 
    Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
@@ -39,6 +41,8 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    Für die zusätzlichen Preise der Preiskarte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `energy_price_map_day` sowie SELECT, INSERT und DELETE auf `energy_price_map_time`. Der bestehende Job aktualisiert die Tabellen. Für den gezielten Erstimport kann `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-pricemap` ausgeführt werden.
 
    Für den Stromhandel braucht das Dienstkonto SELECT, INSERT und DELETE auf `energy_trade_time` sowie SELECT, INSERT und UPDATE auf `energy_trade_day`. Der bestehende Job aktualisiert den Stromhandel. Ein gezielter Erstlauf ist mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-trade` möglich.
+
+   Für die Gasspeicherwerte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `gas_storage_day`. Ein gezielter Erstlauf ist mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-gas-storage` möglich. Der reguläre Importjob ruft AGSI+ ebenfalls ab.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -87,6 +91,7 @@ Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterran
 | Strommix | `/` oder `/?modul=strommix` | Öffentliche Übersicht mit vier Umschaltern für Tagesmix, Monatsmix, Jahresmix und Gesamtmix im Diagrammbereich. Die Ansichten bieten Torte, Balken und Flächen. |
 | Stromhandel | `/?modul=stromhandel` | Deutsche Stromimporte und Stromexporte in GWh als Balken-, Linien- oder Tortendiagramm für Tag, Monat, Jahr und Gesamtzeitraum. |
 | Preiskarte | `/?modul=pricemap` | Day-Ahead-Preise in €/MWh als OpenStreetMap, Balken- oder Liniendiagramm mit Zeitregler und Preistabelle für Tag, Monat, Jahr und Gesamtzeitraum. |
+| Gasspeicher | `/?modul=gasspeicher` | Täglicher Füllstand der deutschen Gasspeicher seit 2011 und Vergleich von bis zu sechs Kalenderjahren. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -110,6 +115,14 @@ unzip -p /var/lib/energiemix/backups/energiemix-2026-12-12_190633.zip | sudo mar
 ```
 
 Das Archiv enthält `CREATE DATABASE IF NOT EXISTS energiemix` und `USE energiemix`; die Wiederherstellung schreibt daher in die Datenbank `energiemix`. Für einen Test in einer anderen Datenbank diese beiden Zeilen ersetzen.
+
+## Gasspeicher
+
+Der Importjob lädt den aggregierten deutschen Füllstand aus `https://agsi.gie.eu/api` und speichert ihn pro Land und Gastag in MariaDB (`gas_storage_day`). `AGSI_API_KEY` steht in der serverseitigen `.env` oder in der gleichnamigen Umgebungsvariable. Der Python-Job sendet den Schlüssel im `x-key`-Header und braucht ausgehenden HTTPS-Zugriff auf `agsi.gie.eu`. Das Modul liest die gespeicherten Werte aus MariaDB. [GIE AGSI+-API-Dokumentation](https://www.gie.eu/transparency-platform/GIE_API_documentation_v007.pdf)
+
+Das Diagramm verwendet den Gastag `gasDayStart` und den prozentualen Füllstand `full`. **Jahr** zeigt das laufende Kalenderjahr und bis zu fünf frühere Jahre auf derselben Monatsachse. Der 29. Februar erhält in Schaltjahren einen eigenen Punkt. **Gesamt** zeichnet alle gespeicherten Tageswerte von 2011 bis heute in einer durchgehenden Zeitachse. In beiden Ansichten zeigt ein Tooltip den Gastag und die verfügbaren Füllstände. Die aufklappbare Tabelle zeigt unter **Jahr** die Tageswerte nebeneinander und unter **Gesamt** den letzten gemeldeten Füllstand je Jahr.
+
+Der Erstimport lädt Tageswerte ab 2011 in Blöcken von höchstens 300 Gastagen. Der bestehende tägliche Job ergänzt neue Gastage und prüft die sechs Tage vor dem letzten gespeicherten Gastag sowie diesen Gastag erneut. Korrigierte Füllstände ersetzen vorhandene Werte. Ausfälle lassen den zuletzt gespeicherten Stand verfügbar. Mit `sync-gas-storage --from JJJJ-MM-TT --to JJJJ-MM-TT` lässt sich ein bestimmter Zeitraum erneut laden.
 
 ## Historische Daten
 

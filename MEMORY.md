@@ -323,3 +323,17 @@
 - Kategorie, Gruppiert und Detail erscheinen als Lucide-Symbolbuttons mit Tooltip in Torte, Balken und Fläche. Die Torte und ihre Tabelle übernehmen Aufschlüsselung, Reihenfolge und Farben der gemeinsamen Zeitreihenansicht. PHP-, CSS- und SVG-Syntax sowie 36 HTTP-Kombinationen aus Diagramm, Zeitraum und Aufschlüsselung geprüft.
 
 - Die drei Tortenbuttons stehen im linken Diagrammbereich und ändern die Aufschlüsselung der Sektoren. Die Tabelle rechts verwendet unabhängig davon die Kategorien. Die identische Tabellenausgabe und die unterschiedlichen Sektoren in zwölf Tortenansichten sowie Balken und Flächen per HTTP geprüft.
+
+- Das Modul `gasspeicher` zeigt den deutschen Gasspeicherfüllstand des aktuellen Kalenderjahrs als Kurve und Tageswerttabelle. GIE AGSI+ wird serverseitig mit `AGSI_API_KEY` abgefragt. Live-Abruf und HTTP-Ausgabe mit 350 Tageswerten bis 16.12.2026 geprüft. Pagination, Datenlücken, Nullfüllstand und Rückgriff auf den Cache bei HTTP 503 mit simulierten Antworten geprüft.
+
+- Die Gasspeicher-Ansicht bietet Tag, Monat, Jahr und Gesamt mit der gemeinsamen Datumsauswahl samt Pfeilen. Tag zeigt einen Messwert, Monat und Jahr zeigen Tageswerte, Gesamt den jeweils letzten gemeldeten Füllstand je Jahr seit 2011. AGSI+-Daten für historische Jahre und Jahresendwerte werden getrennt zwischengespeichert. Alle vier HTTP-Ansichten, Schalttag, Datumspfeile, ungültige Datumsangaben und die 16 Jahresstände geprüft.
+
+- Die Gasspeicher-Ansichten lesen aus `gas_storage_day` in MariaDB. Der bestehende Importjob lädt AGSI+ serverseitig mit `AGSI_API_KEY` in Blöcken von höchstens 300 Gastagen. Er prüft beim täglichen Lauf auch die jüngsten gespeicherten Werte und überschreibt Korrekturen. Der Erstimport und ein gezielter Nachimport für 2016 ergaben 5.829 lückenlose deutsche Tageswerte vom 01.01.2011 bis 16.12.2026. Einen inkrementellen Lauf als Dienstkonto, Datenbankabfrage, sechs HTTP-Ansichten sowie Blockgrenzen und Rollback geprüft.
+
+- Die Gesamtkurve der Gasspeicher verwendet alle Tageswerte seit 2011 mit der zeitlichen Auflösung eines Gastags. Jahresmarken bleiben auf der Achse, und die aufklappbare Tabelle fasst den letzten gemeldeten Wert je Jahr zusammen. Im ausgelieferten Diagramm 5.829 Punkte geprüft und Tag, Monat und Jahr per HTTP kontrolliert.
+
+- Die Gasspeicheransicht zeigt das laufende Jahr und bis zu fünf frei wählbare frühere Jahre. Jahreskurven und Tageswerttabelle richten sich nach Kalendertag und Monat. Der 29. Februar erhält eine eigene Position. Per HTTP die Standardansicht, die Begrenzung auf fünf Vergleichsjahre, ungültige Parametereingaben und die Ausrichtung von Schalt- und Normaljahren geprüft.
+
+- Das Gasspeicherdiagramm zeigt beim Überfahren den Gastag und die gemessenen Füllstände der eingeblendeten Jahre. Eine senkrechte Linie markiert die Position auf der Monatsachse. Per HTTP die bereitgestellten Tooltip-Daten mit der Tageswerttabelle abgeglichen sowie Schalttage und Tage ohne Messwert geprüft.
+
+- Die Gasspeicheransicht bietet wieder **Gesamt** neben **Jahr**. Gesamt zeichnet alle Tageswerte seit 01.01.2011 und zeigt im Tooltip das vollständige Datum. Jahr zeigt das laufende Jahr und bis zu fünf frühere Jahre. Die Auswahl der Vergleichsjahre bleibt beim Wechsel erhalten. Per HTTP 5.829 Tagespunkte und Tooltip-Werte, 16 Jahresstände sowie den Wechsel zwischen den Ansichten geprüft.

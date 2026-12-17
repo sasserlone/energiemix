@@ -20,6 +20,8 @@ $moduleContent = ob_get_clean();
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
         <?php endif; ?>
         <script src="<?= View::asset('js/pricemap.js') ?>" defer></script>
+    <?php elseif ($modulKey === 'gasspeicher'): ?>
+        <script src="<?= View::asset('js/gasspeicher.js') ?>" defer></script>
     <?php endif; ?>
 </head>
 <body>
@@ -30,6 +32,7 @@ $moduleContent = ob_get_clean();
                 <a href="/?modul=strommix" <?= $modulKey === 'strommix' ? 'aria-current="page"' : '' ?>>Strommix</a>
                 <a href="/?modul=stromhandel" <?= $modulKey === 'stromhandel' ? 'aria-current="page"' : '' ?>>Stromhandel</a>
                 <a href="/?modul=pricemap" <?= $modulKey === 'pricemap' ? 'aria-current="page"' : '' ?>>EU Strompreise</a>
+                <a href="/?modul=gasspeicher" <?= $modulKey === 'gasspeicher' ? 'aria-current="page"' : '' ?>>Gasspeicher</a>
                 <?php if (($currentUser['role'] ?? null) === 'admin'): ?>
                     <a href="/?modul=import" <?= $modulKey === 'import' ? 'aria-current="page"' : '' ?>>Import</a>
                     <a href="/?modul=backup" <?= $modulKey === 'backup' ? 'aria-current="page"' : '' ?>>Backup</a>

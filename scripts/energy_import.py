@@ -16,12 +16,13 @@ from tempfile import NamedTemporaryFile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import pymysql
 from energy_price_import import sync_prices
 from energy_trade_import import sync_trade
+from gas_storage_import import sync_gas_storage
 from price_map_import import sync_price_map
 
 
@@ -35,12 +36,12 @@ INDICATORS = tuple(json.loads((ROOT / "config/energy-indicators.json").read_text
 STATE_DIR = Path("/var/lib/energiemix")
 
 
-def connect(*, local_infile=False):
+def read_settings():
     settings = {}
     path = ROOT / ".env"
     if path.is_file():
         for line in path.read_text().splitlines():
-            match = re.fullmatch(r"\s*(DB_[A-Z_]+)\s*=\s*(.*)", line)
+            match = re.fullmatch(r"\s*(DB_[A-Z_]+|AGSI_API_KEY)\s*=\s*(.*)", line)
             if match:
                 key, value = match.groups()
                 value = value.strip()
@@ -51,6 +52,11 @@ def connect(*, local_infile=False):
     def setting(key, default=None):
         return os.environ.get(key, settings.get(key, default))
 
+    return setting
+
+
+def connect(*, local_infile=False):
+    setting = read_settings()
     host = setting("DB_HOST", "localhost")
     required = [setting(key) for key in ("DB_NAME", "DB_USER", "DB_PASSWORD")]
     if not required[0] or not required[1] or required[2] is None:
@@ -232,20 +238,23 @@ def fetch_block(start, end):
     return fetch_json(API, {'country': 'de', 'start': start.isoformat(), 'end': end.isoformat()})
 
 
-def fetch_json(endpoint, params=None, *, before_request=None):
+def fetch_json(endpoint, params=None, *, before_request=None, headers=None, max_rate_retries=None):
     url = f"{endpoint}?{urlencode(params)}" if params else endpoint
+    request = Request(url, headers=headers) if headers else url
+    rate_retries = 0
     while True:
         if before_request is not None:
             before_request()
         try:
-            with urlopen(url, timeout=60) as response:
+            with urlopen(request, timeout=60) as response:
                 return json.load(response)
         except HTTPError as error:
             if error.code == 404:
                 error.close()
                 return None
-            if error.code != 429:
+            if error.code != 429 or (max_rate_retries is not None and rate_retries >= max_rate_retries):
                 raise
+            rate_retries += 1
             delay = retry_seconds(error.headers.get("Retry-After"))
             error.close()
             logging.warning("HTTP 429 für %s %s. Neuer Versuch in %d Sekunden.", endpoint, params or '', delay)
@@ -307,8 +316,13 @@ def sync(connection, end=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade"))
-    command = parser.parse_args().command
+    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade", "sync-gas-storage"))
+    parser.add_argument("--from", dest="gas_start", type=date.fromisoformat, help="Erster Gastag für sync-gas-storage")
+    parser.add_argument("--to", dest="gas_end", type=date.fromisoformat, help="Letzter Gastag für sync-gas-storage")
+    args = parser.parse_args()
+    command = args.command
+    if command != "sync-gas-storage" and (args.gas_start is not None or args.gas_end is not None):
+        parser.error("--from und --to gelten nur für sync-gas-storage.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         with connect(local_infile=command == "migrate") as connection:
@@ -319,6 +333,10 @@ def main():
                     return 1
             if command == "sync":
                 (STATE_DIR / "import.request").unlink(missing_ok=True)
+                try:
+                    sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"))
+                except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
+                    logging.error("Gasspeicherimport fehlgeschlagen: %s", error)
                 sync(connection)
                 try:
                     sync_trade(connection, fetch_json)
@@ -335,6 +353,8 @@ def main():
                 sync_price_map(connection)
             elif command == "sync-trade":
                 sync_trade(connection, fetch_json)
+            elif command == "sync-gas-storage":
+                sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"), start=args.gas_start, end=args.gas_end)
             else:
                 backfill_indicators(connection)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:

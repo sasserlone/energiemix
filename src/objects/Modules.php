@@ -9,6 +9,7 @@ final class Modules
         'strommix' => ['titel' => 'Strommix Deutschland'],
         'stromhandel' => ['titel' => 'Stromhandel Deutschland'],
         'pricemap' => ['titel' => 'Europäische Strompreiskarte'],
+        'gasspeicher' => ['titel' => 'Gasspeicher Deutschland'],
         'anmeldung' => ['titel' => 'Anmelden'],
         'import' => ['titel' => 'Import', 'admin' => true],
         'backup' => ['titel' => 'Backup', 'admin' => true],
