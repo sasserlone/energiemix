@@ -555,6 +555,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .gas-storage-tooltip li { display: flex; align-items: baseline; gap: 0.5rem; }
 .gas-storage-tooltip time { font-weight: 650; }
 .gas-storage-comparison {
+    --gas-power-estimated: light-dark(#485281, #8490c9);
     --gas-storage-gain: light-dark(#a45100, #eaa349);
     --gas-storage-loss: light-dark(#176587, #67b9d6);
     --gas-storage-blue: light-dark(#17639f, #79beff);

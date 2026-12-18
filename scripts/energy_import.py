@@ -31,6 +31,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 ONE_DAY = timedelta(days=1)
 FIRST_FULL_DAY = date(2015, 1, 2)
 API = "https://api.energy-charts.info/v2/public_power"
+TOTAL_POWER_API = "https://api.energy-charts.info/v2/total_power"
 GENERATORS = frozenset(json.loads((ROOT / "config/energy-sources.json").read_text()))
 INDICATORS = tuple(json.loads((ROOT / "config/energy-indicators.json").read_text()))
 STATE_DIR = Path("/var/lib/energiemix")
@@ -83,7 +84,7 @@ def utc_timestamp(record):
     return stamp.astimezone(UTC)
 
 
-def normalize_day(day, minutes, records):
+def normalize_day(day, minutes, records, *, require_positive=True):
     start = datetime.combine(day, clock_time.min, BERLIN).astimezone(UTC)
     end = datetime.combine(day + ONE_DAY, clock_time.min, BERLIN).astimezone(UTC)
     duration = timedelta(minutes=minutes)
@@ -106,7 +107,7 @@ def normalize_day(day, minutes, records):
 
         rows_by_time.setdefault(stamp, {}).update(values)
 
-    if len(observed) != (end - start) // duration or not any(value > 0 for value in totals.values()):
+    if len(observed) != (end - start) // duration or (require_positive and not any(value > 0 for value in totals.values())):
         return None
 
     rows = [
@@ -314,15 +315,61 @@ def sync(connection, end=None):
     logging.info("Import beendet. %d Tage neu gespeichert.", saved)
 
 
+def sync_gas_power(connection, *, start=None, end=None):
+    last_complete_day = datetime.now(BERLIN).date() - ONE_DAY
+    end = end or last_complete_day
+    first_day = date(2015, 1, 1)
+    if start is None:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT MAX(data_date) FROM gas_power_day")
+            latest = cursor.fetchone()[0]
+        start = max(first_day, min(latest or end, end) - 6 * ONE_DAY)
+    if not first_day <= start <= end <= last_complete_day:
+        raise ValueError("Ungültiger Zeitraum für die Nettoerzeugung aus Erdgas.")
+
+    while start <= end:
+        block_end = min(end, date(start.year + 1, 12, 31))
+        payload = fetch_json(TOTAL_POWER_API, {
+            "country": "de", "start": start.isoformat(), "end": block_end.isoformat(),
+        }, max_rate_retries=2)
+        if payload is not None:
+            minutes = interval_minutes(payload)
+            records_by_day = defaultdict(list)
+            for record in payload["data"]:
+                power = record["values"].get("fossil_gas")
+                if power is not None:
+                    stamp = utc_timestamp(record)
+                    day = stamp.astimezone(BERLIN).date()
+                    if start <= day <= block_end:
+                        records_by_day[day].append({"timestamp": record["timestamp"], "values": {"fossil_gas": power}})
+            del payload
+            readings = []
+            for day, records in sorted(records_by_day.items()):
+                # The public importer checks timestamp coverage against the local day, including DST.
+                normalized = normalize_day(day, minutes, records, require_positive=False)
+                if normalized is not None:
+                    readings.append((day, normalized[2]["fossil_gas"]))
+            if readings:
+                with connection.cursor() as cursor:
+                    cursor.executemany(
+                        "INSERT INTO gas_power_day (data_date, total_gwh) VALUES (%s, %s) "
+                        "ON DUPLICATE KEY UPDATE total_gwh = VALUES(total_gwh)", readings,
+                    )
+            logging.info("Nettoerzeugung aus Erdgas %s bis %s: %d vollständige Tage.", start, block_end, len(readings))
+        start = block_end + ONE_DAY
+        if start <= end:
+            time.sleep(31)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade", "sync-gas-storage"))
-    parser.add_argument("--from", dest="gas_start", type=date.fromisoformat, help="Erster Gastag für sync-gas-storage")
-    parser.add_argument("--to", dest="gas_end", type=date.fromisoformat, help="Letzter Gastag für sync-gas-storage")
+    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade", "sync-gas-storage", "sync-gas-power"))
+    parser.add_argument("--from", dest="start", type=date.fromisoformat, help="Erster Tag für sync-gas-storage oder sync-gas-power")
+    parser.add_argument("--to", dest="end", type=date.fromisoformat, help="Letzter Tag für sync-gas-storage oder sync-gas-power")
     args = parser.parse_args()
     command = args.command
-    if command != "sync-gas-storage" and (args.gas_start is not None or args.gas_end is not None):
-        parser.error("--from und --to gelten nur für sync-gas-storage.")
+    if command not in ("sync-gas-storage", "sync-gas-power") and (args.start is not None or args.end is not None):
+        parser.error("--from und --to gelten nur für sync-gas-storage und sync-gas-power.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         with connect(local_infile=command == "migrate") as connection:
@@ -339,6 +386,10 @@ def main():
                     logging.error("Gasspeicherimport fehlgeschlagen: %s", error)
                 sync(connection)
                 try:
+                    sync_gas_power(connection)
+                except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
+                    logging.error("Import der Nettoerzeugung aus Erdgas fehlgeschlagen: %s", error)
+                try:
                     sync_trade(connection, fetch_json)
                 except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
                     logging.error("Stromhandelsimport fehlgeschlagen: %s", error)
@@ -354,7 +405,9 @@ def main():
             elif command == "sync-trade":
                 sync_trade(connection, fetch_json)
             elif command == "sync-gas-storage":
-                sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"), start=args.gas_start, end=args.gas_end)
+                sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"), start=args.start, end=args.end)
+            elif command == "sync-gas-power":
+                sync_gas_power(connection, start=args.start, end=args.end)
             else:
                 backfill_indicators(connection)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:

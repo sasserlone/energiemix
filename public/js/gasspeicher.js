@@ -2,7 +2,7 @@
     const dataElement = document.querySelector('#gas-storage-chart-data');
     if (!dataElement) return;
 
-    const { days, tones, showFlow } = JSON.parse(dataElement.textContent);
+    const { days, tones, showFlow, generationLabels } = JSON.parse(dataElement.textContent);
     const stage = document.querySelector('.gas-storage-stage');
     const guide = stage.querySelector('.gas-storage-guide');
     const tooltip = stage.querySelector('.gas-storage-tooltip');
@@ -11,8 +11,8 @@
     const format = new Intl.NumberFormat('de-DE', showFlow
         ? { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }
         : { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const unit = showFlow ? 'Prozentpunkte' : '%';
-    const years = Object.keys(tones).reverse();
+    const unit = generationLabels ? 'GWh' : (showFlow ? 'Prozentpunkte' : '%');
+    const series = generationLabels ? Object.keys(generationLabels) : Object.keys(tones).reverse();
     let activeDay = -1;
 
     stage.addEventListener('pointermove', event => {
@@ -24,9 +24,9 @@
         const dayIndex = Math.round(x / area.width * (days.length - 1));
         if (dayIndex !== activeDay) {
             const [date, readings] = days[dayIndex];
-            heading.textContent = `Gastag ${date}`;
+            heading.textContent = generationLabels ? date : `Gastag ${date}`;
             const rows = [];
-            for (const year of years) {
+            for (const year of series) {
                 if (!Object.hasOwn(readings, year)) continue;
 
                 const row = document.createElement('li');
@@ -39,7 +39,7 @@
                 swatch.style.setProperty('--tone', `var(${tone})`);
                 const value = document.createElement('span');
                 const fill = `${format.format(reading)}\u00a0${unit}`;
-                value.textContent = showFlow || year === 'all' ? fill : `${year} · ${fill}`;
+                value.textContent = showFlow || year === 'all' ? fill : `${generationLabels?.[year] ?? year} · ${fill}`;
                 row.append(swatch, value);
                 rows.push(row);
             }

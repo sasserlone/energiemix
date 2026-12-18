@@ -63,6 +63,29 @@ final class EnergySourceData
         return $bounds['start_date'] === null ? null : $bounds;
     }
 
+    /** @return array{public: array<string, float>, total: array<string, float>} */
+    public function gasGeneration(DateTimeImmutable $start, DateTimeImmutable $end): array
+    {
+        $query = $this->pdo->prepare(
+            "SELECT data_date, 'public' AS scope, JSON_EXTRACT(totals, '$.fossil_gas') AS gwh
+             FROM energy_source_day WHERE data_date BETWEEN ? AND ?
+             UNION ALL
+             SELECT data_date, 'total', total_gwh FROM gas_power_day WHERE data_date BETWEEN ? AND ?
+             ORDER BY data_date"
+        );
+        $dates = [$start->format('Y-m-d'), $end->format('Y-m-d')];
+        $query->execute([...$dates, ...$dates]);
+
+        $generation = ['public' => [], 'total' => []];
+        foreach ($query as $row) {
+            if (is_numeric($row['gwh'])) {
+                $generation[$row['scope']][$row['data_date']] = (float) $row['gwh'];
+            }
+        }
+
+        return $generation;
+    }
+
     /** @return Generator<string, array> */
     public function findDailySummaries(string $start, string $endExclusive): Generator
     {

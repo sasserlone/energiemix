@@ -30,6 +30,7 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    sudo mariadb energiemix < database/energy_price_map.sql
    sudo mariadb energiemix < database/energy_trade.sql
    sudo mariadb energiemix < database/gas_storage.sql
+   sudo mariadb energiemix < database/gas_power.sql
    ```
 
    Für das Nutzerschema kann alternativ ein Konto mit CREATE-Berechtigung `php scripts/users.php migrate` ausführen. Für den laufenden Betrieb braucht das Dienstkonto SELECT, INSERT und UPDATE auf `users`, SELECT, INSERT, UPDATE und DELETE auf `login_attempts`, SELECT und INSERT auf `energy_source_time` und `energy_source_day` sowie SELECT auf `energy_source_group`. Für die einmalige Migration braucht es zusätzlich SELECT auf der bisherigen Tabelle `historical_data`. Zum Ergänzen der Zusatzwerte für bereits importierte Tage braucht es UPDATE auf der Spalte `energy_source_day.indicators`.
@@ -43,6 +44,8 @@ Die Anwendung verwendet PHP 8.4 mit cURL, PDO MySQL, mbstring und PHP-Sitzungen,
    Für den Stromhandel braucht das Dienstkonto SELECT, INSERT und DELETE auf `energy_trade_time` sowie SELECT, INSERT und UPDATE auf `energy_trade_day`. Der bestehende Job aktualisiert den Stromhandel. Ein gezielter Erstlauf ist mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-trade` möglich.
 
    Für die Gasspeicherwerte benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `gas_storage_day`. Ein gezielter Erstlauf ist mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-gas-storage` möglich. Der reguläre Importjob ruft AGSI+ ebenfalls ab.
+
+   Für die gesamte Nettostromerzeugung aus Erdgas benötigt das Dienstkonto SELECT, INSERT und UPDATE auf `gas_power_day`. Der reguläre Importjob aktualisiert die Tageswerte. Die Historie lässt sich mit `sudo -u www-data /usr/bin/python3 -B scripts/energy_import.py sync-gas-power --from 2015-01-01` importieren.
 
 4. Das erste Administratorkonto aus einem Terminal im Projektverzeichnis anlegen. Das Skript fragt das Passwort verdeckt ab und prüft beim Schreiben, ob die Nutzertabelle noch leer ist.
 
@@ -91,7 +94,7 @@ Der Seitenkopf mit der Hauptnavigation bleibt beim Scrollen am oberen Fensterran
 | Strommix | `/` oder `/?modul=strommix` | Öffentliche Übersicht mit vier Umschaltern für Tagesmix, Monatsmix, Jahresmix und Gesamtmix im Diagrammbereich. Die Ansichten bieten Torte, Balken und Flächen. |
 | Stromhandel | `/?modul=stromhandel` | Deutsche Stromimporte und Stromexporte in GWh als Balken-, Linien- oder Tortendiagramm für Tag, Monat, Jahr und Gesamtzeitraum. |
 | Preiskarte | `/?modul=pricemap` | Day-Ahead-Preise in €/MWh als OpenStreetMap, Balken- oder Liniendiagramm mit Zeitregler und Preistabelle für Tag, Monat, Jahr und Gesamtzeitraum. |
-| Gasspeicher | `/?modul=gasspeicher` | Täglicher Füllstand der deutschen Gasspeicher seit 2011 und Vergleich von bis zu sechs Kalenderjahren. |
+| Gasspeicher | `/?modul=gasspeicher` | Füllstand seit 2011, tägliche Füllstandsänderung und Stromerzeugung aus Erdgas. |
 | Anmeldung | `/?modul=anmeldung` | Anmeldung mit Benutzername und Passwort. Die Abmeldung erfolgt über die Hauptnavigation. Pro IP-Adresse sind acht Anmeldeversuche innerhalb von fünf Minuten möglich. |
 | Import | `/?modul=import` | Administratoren können den täglichen Python-Job für Erzeugungsdaten und Börsenstrompreise anfordern. Das Textfeld zeigt das Serverprotokoll. |
 | Backup | `/?modul=backup` | Administratoren erstellen ein ZIP-Archiv mit einem vollständigen SQL-Dump aller Tabellen, laden es herunter und löschen nicht mehr benötigte Archive. |
@@ -122,7 +125,9 @@ Der Importjob lädt den aggregierten deutschen Füllstand aus `https://agsi.gie.
 
 Das Diagramm verwendet den Gastag `gasDayStart` und den prozentualen Füllstand `full`. **Jahr** zeigt das laufende Kalenderjahr und bis zu fünf frühere Jahre auf derselben Monatsachse. Der 29. Februar erhält in Schaltjahren einen eigenen Punkt. **Gesamt** zeichnet alle gespeicherten Tageswerte von 2011 bis heute in einer durchgehenden Zeitachse. In beiden Ansichten zeigt ein Tooltip den Gastag und die verfügbaren Füllstände. Die aufklappbare Tabelle zeigt unter **Jahr** die Tageswerte nebeneinander und unter **Gesamt** den letzten gemeldeten Füllstand je Jahr.
 
-Die oberen Tabs wechseln zwischen **Füllstand** und **Zufluss & Entnahme**. Eine horizontale Linie trennt die Tabs von der Intervallsteuerung. Im Balkendiagramm lässt sich unter **Jahr** ein einzelnes Kalenderjahr wie im Strommix per Eingabefeld oder Pfeiltasten wählen. **Gesamt** zeigt alle Tagesänderungen im verfügbaren Zeitraum. Das Balkendiagramm zeigt die Änderung des Füllstands gegenüber dem vorherigen Gastag in Prozentpunkten. Orange steht für einen Anstieg, Blau für einen Rückgang. Die gestrichelte Linie zeigt den Mittelwert des gewählten Jahres bzw. des Gesamtzeitraums. Fehlt einer der beiden Messwerte, bleibt die Tagesänderung leer. Tooltip und Tabelle zeigen die berechneten Tagesänderungen.
+Die oberen Tabs wechseln zwischen **Füllstand**, **Zufluss & Entnahme** und **Stromerzeugung**. Eine horizontale Linie trennt die Tabs von der Intervallsteuerung. Unter **Zufluss & Entnahme → Jahr** lässt sich ein einzelnes Kalenderjahr per Eingabefeld oder Pfeilbuttons wählen. **Gesamt** zeigt alle Tagesänderungen im verfügbaren Zeitraum. Das Balkendiagramm zeigt die Änderung des Füllstands gegenüber dem vorherigen Gastag in Prozentpunkten. Orange steht für einen Anstieg, Blau für einen Rückgang. Die gestrichelte Linie zeigt den Mittelwert des gewählten Jahres bzw. des Gesamtzeitraums. Fehlt einer der beiden Messwerte, bleibt die Tagesänderung leer. Tooltip und Tabelle zeigen die berechneten Tagesänderungen.
+
+**Stromerzeugung** vergleicht die öffentliche und die gesamte Nettostromerzeugung aus Erdgas in Deutschland in GWh pro Kalendertag. **Jahr** bietet eine Kalenderjahrauswahl ab 2015 und **Gesamt** zeigt die Tageshistorie seit 2015. Die öffentliche Reihe stammt aus `energy_source_day`. Der Job integriert die MW-Messwerte aus `/v2/total_power` über vollständige Berliner Kalendertage und speichert die gesamte Erzeugung einschließlich industrieller Eigenerzeugung in `gas_power_day`. Der geschätzte Erdgaseinsatz beträgt das 1,9-Fache der gesamten Nettoerzeugung. Die gestrichelte Linie zeigt den Mittelwert der gesamten Nettoerzeugung. [Energy-Charts API](https://api.energy-charts.info/)
 
 Der Erstimport lädt Tageswerte ab 2011 in Blöcken von höchstens 300 Gastagen. Der bestehende tägliche Job ergänzt neue Gastage und prüft die sechs Tage vor dem letzten gespeicherten Gastag sowie diesen Gastag erneut. Korrigierte Füllstände ersetzen vorhandene Werte. Ausfälle lassen den zuletzt gespeicherten Stand verfügbar. Mit `sync-gas-storage --from JJJJ-MM-TT --to JJJJ-MM-TT` lässt sich ein bestimmter Zeitraum erneut laden.
 
