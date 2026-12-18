@@ -337,3 +337,9 @@
 - Das Gasspeicherdiagramm zeigt beim Überfahren den Gastag und die gemessenen Füllstände der eingeblendeten Jahre. Eine senkrechte Linie markiert die Position auf der Monatsachse. Per HTTP die bereitgestellten Tooltip-Daten mit der Tageswerttabelle abgeglichen sowie Schalttage und Tage ohne Messwert geprüft.
 
 - Die Gasspeicheransicht bietet wieder **Gesamt** neben **Jahr**. Gesamt zeichnet alle Tageswerte seit 01.01.2011 und zeigt im Tooltip das vollständige Datum. Jahr zeigt das laufende Jahr und bis zu fünf frühere Jahre. Die Auswahl der Vergleichsjahre bleibt beim Wechsel erhalten. Per HTTP 5.829 Tagespunkte und Tooltip-Werte, 16 Jahresstände sowie den Wechsel zwischen den Ansichten geprüft.
+
+- Chart-Buttons wechseln im Gasspeichermodul zwischen Füllstand und Zufluss & Entnahme und behalten das Intervall sowie die Vergleichsjahre bei. Die Balken zeigen tägliche Änderungen in Prozentpunkten über und unter der Nulllinie. Die gestrichelte Linie zeigt den Mittelwert des laufenden Jahres oder des Gesamtzeitraums. Per HTTP 5.828 berechnete Differenzen mit den Füllständen abgeglichen. Navigation, Vorzeichen, Schalttag und Jahreswechsel geprüft. Messlücken und unveränderte Stände zusätzlich mit Beispieldaten geprüft.
+
+- Die Gasspeicher-Tabs stehen ohne sichtbare Überschrift oberhalb der Intervallsteuerung. Zufluss & Entnahme verwendet für ein einzelnes Jahr das Kalenderjahr-Feld mit Pfeilen aus dem Strommix. Beim Wechsel der Ansichten bleiben dieses Jahr und die Vergleichsjahre der Füllstandskurve erhalten. Per HTTP die Reihenfolge der Tabs, Jahresnavigation mit Grenzen, Schaltjahre, ungültige Eingaben und den Erhalt der Auswahlen geprüft.
+
+- Eine horizontale Linie unter den Gasspeicher-Tabs trennt die Diagrammauswahl von der Intervallsteuerung. Die Tabs verwenden dafür denselben unteren Rahmen wie die übrigen Panel-Zeilen. Die HTML-Ausgabe der beiden Diagramme und der Gesamtansicht per HTTP geprüft.

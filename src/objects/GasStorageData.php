@@ -31,4 +31,20 @@ final class GasStorageData
         $query->execute([self::COUNTRY, $start->format('Y-m-d'), $end->format('Y-m-d')]);
         return array_map('floatval', $query->fetchAll(PDO::FETCH_KEY_PAIR));
     }
+
+    /** @return array<string, float> */
+    public function dailyChangesForPeriod(DateTimeImmutable $start, DateTimeImmutable $end): array
+    {
+        $readings = $this->forPeriod($start->modify('-1 day'), $end);
+        $changes = [];
+        for ($day = $start; $day <= $end; $day = $day->modify('+1 day')) {
+            $date = $day->format('Y-m-d');
+            $previous = $day->modify('-1 day')->format('Y-m-d');
+            if (isset($readings[$date], $readings[$previous])) {
+                $changes[$date] = round($readings[$date] - $readings[$previous], 4);
+            }
+        }
+
+        return $changes;
+    }
 }

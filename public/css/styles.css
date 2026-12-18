@@ -529,9 +529,14 @@ tbody tr:last-child > * { border-bottom: 0; }
 .gas-storage-plot { display: block; width: 100%; height: var(--plot-height); overflow: visible; }
 .gas-storage-plot line, .gas-storage-plot path { vector-effect: non-scaling-stroke; }
 .gas-storage-plot line { stroke: var(--line); }
-.gas-storage-plot path { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linejoin: round; }
-.gas-storage-current-year path { stroke-width: 2.5; }
+.gas-storage-plot g path { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linejoin: round; }
+.gas-storage-plot .gas-storage-current-year path { stroke-width: 2.5; }
 .gas-storage-plot circle { fill: var(--tone); }
+.gas-storage-bars-gain { fill: var(--gas-storage-gain); }
+.gas-storage-bars-loss { fill: var(--gas-storage-loss); }
+.gas-storage-plot .gas-storage-zero { stroke: var(--muted); }
+.gas-storage-plot .gas-storage-average { stroke: var(--ink); stroke-dasharray: 4 3; }
+.gas-storage-average-key { width: 0.8rem; border-block-start: 1px dashed currentColor; }
 .gas-storage-stage { position: relative; grid-area: 1 / 2; }
 .gas-storage-guide {
     position: absolute;
@@ -550,6 +555,8 @@ tbody tr:last-child > * { border-bottom: 0; }
 .gas-storage-tooltip li { display: flex; align-items: baseline; gap: 0.5rem; }
 .gas-storage-tooltip time { font-weight: 650; }
 .gas-storage-comparison {
+    --gas-storage-gain: light-dark(#a45100, #eaa349);
+    --gas-storage-loss: light-dark(#176587, #67b9d6);
     --gas-storage-blue: light-dark(#17639f, #79beff);
     --gas-storage-orange: light-dark(#a54c07, #ffa76a);
     --gas-storage-purple: light-dark(#7147aa, #be9df8);

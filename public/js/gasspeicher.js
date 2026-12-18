@@ -2,13 +2,16 @@
     const dataElement = document.querySelector('#gas-storage-chart-data');
     if (!dataElement) return;
 
-    const { days, tones } = JSON.parse(dataElement.textContent);
+    const { days, tones, showFlow } = JSON.parse(dataElement.textContent);
     const stage = document.querySelector('.gas-storage-stage');
     const guide = stage.querySelector('.gas-storage-guide');
     const tooltip = stage.querySelector('.gas-storage-tooltip');
     const heading = tooltip.querySelector('strong');
     const list = tooltip.querySelector('ul');
-    const format = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const format = new Intl.NumberFormat('de-DE', showFlow
+        ? { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }
+        : { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const unit = showFlow ? 'Prozentpunkte' : '%';
     const years = Object.keys(tones).reverse();
     let activeDay = -1;
 
@@ -29,10 +32,14 @@
                 const row = document.createElement('li');
                 const swatch = document.createElement('span');
                 swatch.className = 'swatch';
-                swatch.style.setProperty('--tone', `var(${tones[year]})`);
+                const reading = readings[year];
+                const tone = showFlow
+                    ? (reading === 0 ? '--muted' : reading > 0 ? '--gas-storage-gain' : '--gas-storage-loss')
+                    : tones[year];
+                swatch.style.setProperty('--tone', `var(${tone})`);
                 const value = document.createElement('span');
-                const fill = `${format.format(readings[year])}\u00a0%`;
-                value.textContent = year === 'all' ? fill : `${year} · ${fill}`;
+                const fill = `${format.format(reading)}\u00a0${unit}`;
+                value.textContent = showFlow || year === 'all' ? fill : `${year} · ${fill}`;
                 row.append(swatch, value);
                 rows.push(row);
             }
