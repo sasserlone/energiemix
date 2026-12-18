@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import pymysql
 from energy_price_import import sync_prices
 from energy_trade_import import sync_trade
+from gas_price_import import sync_gas_prices
 from gas_storage_import import sync_gas_storage
 from price_map_import import sync_price_map
 
@@ -363,7 +364,7 @@ def sync_gas_power(connection, *, start=None, end=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade", "sync-gas-storage", "sync-gas-power"))
+    parser.add_argument("command", choices=("migrate", "sync", "backfill-indicators", "sync-pricemap", "sync-trade", "sync-gas-storage", "sync-gas-power", "sync-gas-prices"))
     parser.add_argument("--from", dest="start", type=date.fromisoformat, help="Erster Tag für sync-gas-storage oder sync-gas-power")
     parser.add_argument("--to", dest="end", type=date.fromisoformat, help="Letzter Tag für sync-gas-storage oder sync-gas-power")
     args = parser.parse_args()
@@ -384,6 +385,10 @@ def main():
                     sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"))
                 except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:
                     logging.error("Gasspeicherimport fehlgeschlagen: %s", error)
+                try:
+                    sync_gas_prices(connection)
+                except (ValueError, OSError, pymysql.MySQLError) as error:
+                    logging.error("Import der EU-LNG-Preise fehlgeschlagen: %s", error)
                 sync(connection)
                 try:
                     sync_gas_power(connection)
@@ -408,6 +413,8 @@ def main():
                 sync_gas_storage(connection, fetch_json, read_settings()("AGSI_API_KEY"), start=args.start, end=args.end)
             elif command == "sync-gas-power":
                 sync_gas_power(connection, start=args.start, end=args.end)
+            elif command == "sync-gas-prices":
+                sync_gas_prices(connection)
             else:
                 backfill_indicators(connection)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, pymysql.MySQLError) as error:

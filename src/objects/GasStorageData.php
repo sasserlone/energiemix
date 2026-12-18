@@ -47,4 +47,14 @@ final class GasStorageData
 
         return $changes;
     }
+
+    /** @return array<string, float> */
+    public function euLngPrices(DateTimeImmutable $start, DateTimeImmutable $end): array
+    {
+        $query = $this->pdo->prepare(
+            'SELECT data_date, eur_per_mwh FROM gas_price_day WHERE data_date BETWEEN ? AND ? ORDER BY data_date'
+        );
+        $query->execute([$start->format('Y-m-d'), $end->format('Y-m-d')]);
+        return array_map('floatval', $query->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
 }

@@ -11,27 +11,29 @@ $intervals = ['year' => 'Jahr', 'all' => 'Gesamt'];
 $requestedInterval = $_GET['interval'] ?? null;
 $interval = is_string($requestedInterval) && isset($intervals[$requestedInterval]) ? $requestedInterval : 'year';
 $showAll = $interval === 'all';
-$views = ['fill' => 'Füllstand', 'flow' => 'Zufluss & Entnahme', 'generation' => 'Stromerzeugung'];
+$views = ['fill' => 'Füllstand', 'flow' => 'Zufluss & Entnahme', 'generation' => 'Stromerzeugung', 'price' => 'EU-Gaspreis'];
 $requestedView = $_GET['view'] ?? null;
 $chartView = is_string($requestedView) && isset($views[$requestedView]) ? $requestedView : 'fill';
 $showFlow = $chartView === 'flow';
 $showGeneration = $chartView === 'generation';
+$showPrice = $chartView === 'price';
 $showBars = $showFlow || $showGeneration;
-$firstGenerationYear = 2015;
-$firstDay = $today->setDate($showGeneration ? $firstGenerationYear : 2011, 1, 1);
-$firstYear = (int) $firstDay->format('Y');
+$firstYears = ['fill' => 2011, 'flow' => 2011, 'generation' => 2015, 'price' => 2023];
+$firstYear = $firstYears[$chartView];
+$firstDay = $today->setDate($firstYear, 1, 1);
+$singleYearView = $showBars || $showPrice;
 $requestedYear = $_GET['year'] ?? (string) $currentYear;
 $validYear = is_string($requestedYear) && preg_match('/\A[0-9]{4}\z/', $requestedYear) === 1
     && (int) $requestedYear >= $firstYear && (int) $requestedYear <= $currentYear;
 $requestedChartYear = $validYear ? (int) $requestedYear : $currentYear;
-$selectedYear = $showBars ? $requestedChartYear : $currentYear;
+$selectedYear = $singleYearView ? $requestedChartYear : $currentYear;
 $yearReference = $today->setDate($selectedYear, 1, 1);
 $maxComparisonYears = 5;
 $availableYears = [];
 $comparisonYears = [];
 $readingsByYear = [];
 $error = null;
-if ($showBars && !$showAll && !$validYear) {
+if ($singleYearView && !$showAll && !$validYear) {
     http_response_code(400);
     $error = "Bitte wähle ein Kalenderjahr zwischen $firstYear und $currentYear.";
 }
@@ -56,7 +58,11 @@ try {
         rsort($comparisonYears, SORT_NUMERIC);
     }
     if ($error === null) {
-        if ($showGeneration) {
+        if ($showPrice) {
+            $start = $showAll ? $firstDay : $yearReference;
+            $end = $showAll ? $today : min($today, $yearReference->setDate($selectedYear, 12, 31));
+            $readingsByYear[$showAll ? 'all' : $selectedYear] = $storage->euLngPrices($start, $end);
+        } elseif ($showGeneration) {
             $start = $showAll ? $firstDay : $yearReference;
             $end = min($today->modify('-1 day'), $showAll ? $today : $yearReference->setDate($selectedYear, 12, 31));
             $readingsByYear = (new EnergySourceData($connection))->gasGeneration($start, $end);
@@ -75,8 +81,11 @@ try {
 } catch (RuntimeException $exception) {
     error_log('Energiemix: Gasspeicherwerte konnten nicht aus MariaDB gelesen werden (' . get_class($exception) . ').');
     http_response_code(503);
-    $error = $showGeneration ? 'Die Erzeugungsdaten sind vorübergehend nicht verfügbar.'
-        : 'Die gespeicherten Gasspeicherfüllstände sind vorübergehend nicht verfügbar.';
+    $error = match ($chartView) {
+        'price' => 'Die EU-LNG-Preise sind vorübergehend nicht verfügbar.',
+        'generation' => 'Die Erzeugungsdaten sind vorübergehend nicht verfügbar.',
+        default => 'Die gespeicherten Gasspeicherfüllstände sind vorübergehend nicht verfügbar.',
+    };
 }
 
 $currentReadings = $readingsByYear[$showGeneration ? 'total' : ($showAll ? 'all' : $selectedYear)] ?? [];
@@ -86,16 +95,29 @@ $yearQuery = $requestedChartYear === $currentYear ? [] : ['year' => $requestedCh
 $selectionQuery = ['years' => $comparisonYears] + $yearQuery;
 $periodLabel = $showAll ? "seit $firstYear" : (string) $selectedYear;
 $heading = match ($chartView) {
+    'price' => 'Europäischer Gaspreisindikator ',
     'generation' => 'Stromerzeugung aus Erdgas ',
     'flow' => 'Zufluss & Entnahme pro Tag ',
     default => 'Füllstand ',
 } . $periodLabel;
-$metric = $showGeneration ? 'Erzeugungsdaten' : ($showFlow ? 'Tagesänderungen' : 'Füllstände');
+$metric = match ($chartView) {
+    'price' => 'EU-LNG-Preise',
+    'generation' => 'Erzeugungsdaten',
+    'flow' => 'Tagesänderungen',
+    default => 'Füllstände',
+};
 $emptyNotice = $showAll ? "Es liegen noch keine $metric vor." : "Für $selectedYear liegen noch keine $metric vor.";
-$unit = $showGeneration ? 'GWh' : ($showFlow ? 'Prozentpunkte' : '%');
-$formatValue = $showFlow
-    ? static fn (float $value): string => ($value > 0 ? '+' : '') . number_format($value, 2, ',', '.')
-    : View::decimal(...);
+$unit = match ($chartView) {
+    'price' => '€/MWh',
+    'generation' => 'GWh',
+    'flow' => 'Prozentpunkte',
+    default => '%',
+};
+$formatValue = match ($chartView) {
+    'price' => static fn (float $value): string => number_format($value, 3, ',', '.'),
+    'flow' => static fn (float $value): string => ($value > 0 ? '+' : '') . number_format($value, 2, ',', '.'),
+    default => View::decimal(...),
+};
 $minimum = 0;
 $maximum = 0;
 foreach ($readingsByYear as $readings) {
@@ -107,7 +129,7 @@ foreach ($readingsByYear as $readings) {
 $tickStep = 25;
 $lowerTick = 0;
 $upperTick = max(4, (int) ceil($maximum / $tickStep));
-if ($showBars) {
+if ($singleYearView) {
     $targetStep = max(0.01, ($maximum - $minimum) / 6);
     $magnitude = 10 ** floor(log10($targetStep));
     foreach ([1, 2, 2.5, 5, 10] as $factor) {
@@ -123,13 +145,13 @@ $axisMin = $lowerTick * $tickStep;
 $axisRange = ($upperTick - $lowerTick) * $tickStep;
 $plotY = static fn (float $value): float => 1000 * (1 - ($value - $axisMin) / $axisRange);
 $zeroY = $plotY(0);
-$average = $showBars && $currentReadings !== [] ? array_sum($currentReadings) / count($currentReadings) : null;
+$average = $singleYearView && $currentReadings !== [] ? array_sum($currentReadings) / count($currentReadings) : null;
 $shortMonths = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-$referenceStart = $showAll ? $firstDay : ($showBars ? $yearReference : $today->setDate(2000, 1, 1));
+$referenceStart = $showAll ? $firstDay : ($singleYearView ? $yearReference : $today->setDate(2000, 1, 1));
 $referenceEnd = $showAll ? $today : $referenceStart->modify('+1 year -1 day');
 $lastOffset = max(1, (int) $referenceStart->diff($referenceEnd)->days);
 $dayKeyFormat = $showAll ? 'Y-m-d' : 'm-d';
-$dayLabelFormat = $showAll || $showBars ? 'd.m.Y' : 'd.m.';
+$dayLabelFormat = $showAll || $singleYearView ? 'd.m.Y' : 'd.m.';
 $calendar = [];
 $axisLabels = [];
 for ($day = $referenceStart, $offset = 0; $day <= $referenceEnd; $day = $day->modify('+1 day'), $offset++) {
@@ -169,10 +191,11 @@ foreach ($readingsByYear as $year => $readings) {
             }
             continue;
         }
-        $startsLine = $date !== $expectedDate;
+        // The EU price series contains publication days. Join consecutive published prices.
+        $startsLine = $showPrice ? $path === [] : $date !== $expectedDate;
         $path[] = sprintf('%s%.4F %.4F', $startsLine ? 'M' : 'L', $x, $y);
         $nextDate = $day->modify('+1 day')->format('Y-m-d');
-        if ($date === $lastDate || ($startsLine && !isset($readings[$nextDate]))) {
+        if ($date === $lastDate || (!$showPrice && $startsLine && !isset($readings[$nextDate]))) {
             $markers[] = [$x, $y];
         }
         $expectedDate = $nextDate;
@@ -200,7 +223,7 @@ $seriesTones = $showGeneration
                 <?php foreach ($views as $key => $label): ?>
                     <?php
                     $tabSelection = $selectionQuery;
-                    if ($key === 'generation' && $requestedChartYear < $firstGenerationYear) {
+                    if ($requestedChartYear < $firstYears[$key]) {
                         unset($tabSelection['year']);
                     }
                     $query = http_build_query($route + ['interval' => $interval, 'view' => $key] + $tabSelection);
@@ -219,7 +242,7 @@ $seriesTones = $showGeneration
                     <?php endforeach; ?>
                 </nav>
             </div>
-            <?php if (!$showAll && $showBars): ?>
+            <?php if (!$showAll && $singleYearView): ?>
                 <?php
                 $dateField = 'year';
                 $dateFormat = 'Y';
@@ -261,11 +284,13 @@ $seriesTones = $showGeneration
             <?php elseif ($showGeneration): ?>
                 <p class="status">Öffentliche und gesamte Nettostromerzeugung aus Erdgas in GWh pro Tag</p>
                 <p class="status">Geschätzter Erdgaseinsatz: gesamte Nettoerzeugung × 1,9</p>
+            <?php elseif ($showPrice): ?>
+                <p class="status">ACER-Preisbewertung für Flüssigerdgas (LNG) in der EU in €/MWh</p>
             <?php endif; ?>
             <?php if ($latestDate !== null): ?>
                 <p class="status">
                     <strong><?= $formatValue($currentReadings[$latestDate]) ?>&nbsp;<?= $unit ?></strong>
-                    · <?= $showGeneration ? 'Gesamte Nettoerzeugung am' : 'Gastag' ?>
+                    · <?= match ($chartView) { 'generation' => 'Gesamte Nettoerzeugung am', 'price' => 'Veröffentlicht am', default => 'Gastag' } ?>
                     <time datetime="<?= $latestDate ?>"><?= (new DateTimeImmutable($latestDate))->format('d.m.Y') ?></time>
                 </p>
             <?php endif; ?>
@@ -280,11 +305,11 @@ $seriesTones = $showGeneration
             <p class="notice"><?= View::e($emptyNotice) ?></p>
         <?php endif; ?>
         <figure class="period-figure">
-            <div class="gas-storage-chart" role="img" aria-label="<?= View::e($heading . ($showGeneration ? ' in Deutschland' : ' der deutschen Gasspeicher')) ?>">
+            <div class="gas-storage-chart" role="img" aria-label="<?= View::e($heading . ($showPrice ? ' in €/MWh' : ($showGeneration ? ' in Deutschland' : ' der deutschen Gasspeicher'))) ?>">
                 <div class="period-axis" aria-hidden="true">
                     <?php for ($tick = $lowerTick; $tick <= $upperTick; $tick++): ?>
                         <?php $axisValue = $tick * $tickStep; ?>
-                        <?php $axisLabel = $showBars ? rtrim(rtrim(number_format($axisValue, 3, ',', '.'), '0'), ',') : $axisValue . '&nbsp;%'; ?>
+                        <?php $axisLabel = $singleYearView ? rtrim(rtrim(number_format($axisValue, 3, ',', '.'), '0'), ',') : $axisValue . '&nbsp;%'; ?>
                         <span style="--offset: <?= sprintf('%.4F', 100 * ($axisValue - $axisMin) / $axisRange) ?>%"><?= $axisLabel ?></span>
                     <?php endfor; ?>
                 </div>
@@ -298,20 +323,20 @@ $seriesTones = $showGeneration
                             <?php foreach ($barPaths as $direction => $bars): ?>
                                 <path class="gas-storage-bars-<?= $direction ?>"<?php if ($showGeneration): ?> fill="var(<?= $seriesTones[$direction] ?>)"<?php endif; ?> d="<?= implode(' ', $bars) ?>" />
                             <?php endforeach; ?>
-                            <?php if ($average !== null): ?>
-                                <?php $averageY = sprintf('%.4F', $plotY($average)); ?>
-                                <line class="gas-storage-average" x1="0" x2="1000" y1="<?= $averageY ?>" y2="<?= $averageY ?>" />
-                            <?php endif; ?>
                         <?php else: ?>
                             <?php foreach (array_reverse($series, true) as $year => $line): ?>
                                 <?php if ($line['path'] === '') continue; ?>
-                                <g data-year="<?= $year ?>"<?= $showAll || $year === $currentYear ? ' class="gas-storage-current-year"' : '' ?> style="--tone: var(<?= $seriesTones[$year] ?>)">
+                                <g data-year="<?= $year ?>"<?= $showPrice || $showAll || $year === $currentYear ? ' class="gas-storage-current-year"' : '' ?> style="--tone: var(<?= $seriesTones[$year] ?>)">
                                     <path d="<?= $line['path'] ?>" />
                                     <?php foreach ($line['markers'] as [$x, $y]): ?>
                                         <circle cx="<?= sprintf('%.4F', $x) ?>" cy="<?= sprintf('%.4F', $y) ?>" r="4" />
                                     <?php endforeach; ?>
                                 </g>
                             <?php endforeach; ?>
+                        <?php endif; ?>
+                        <?php if ($average !== null): ?>
+                            <?php $averageY = sprintf('%.4F', $plotY($average)); ?>
+                            <line class="gas-storage-average" x1="0" x2="1000" y1="<?= $averageY ?>" y2="<?= $averageY ?>" />
                         <?php endif; ?>
                     </svg>
                     <span class="gas-storage-guide" aria-hidden="true" hidden></span>
@@ -348,7 +373,14 @@ $seriesTones = $showGeneration
                         <?php endif; ?>
                     </ul>
                 </figcaption>
-            <?php elseif (!$showAll): ?>
+            <?php elseif ($showPrice && $average !== null): ?>
+                <figcaption class="period-caption">
+                    <ul class="period-legend" aria-label="EU-LNG-Preis">
+                        <li><span class="swatch" aria-hidden="true" style="--tone: var(--green)"></span>EU-LNG-Preis</li>
+                        <li><span class="gas-storage-average-key" aria-hidden="true"></span>Ø <?= $formatValue($average) ?>&nbsp;€/MWh</li>
+                    </ul>
+                </figcaption>
+            <?php elseif (!$showAll && !$showPrice): ?>
                 <figcaption class="period-caption">
                     <ul class="period-legend" aria-label="Dargestellte Kalenderjahre">
                         <?php foreach ($seriesTones as $year => $tone): ?>
@@ -365,22 +397,23 @@ $seriesTones = $showGeneration
             )),
             'tones' => $seriesTones,
             'showFlow' => $showFlow,
+            'showPrice' => $showPrice,
             'generationLabels' => $showGeneration ? $generationLabels : null,
         ], JSON_THROW_ON_ERROR | JSON_HEX_TAG) ?></script>
         <details class="gas-storage-values">
-            <summary><?= $showAll && !$showBars ? 'Jahresstände' : 'Tageswerte' ?></summary>
-            <div class="gas-storage-table" tabindex="0" role="region" aria-label="<?= $showGeneration ? 'Stromerzeugung in GWh pro Tag' : ($showFlow ? 'Tagesänderungen in Prozentpunkten' : ($showAll ? 'Letzter gemeldeter Füllstand je Jahr' : 'Tageswerte im Jahresvergleich')) ?>">
+            <summary><?= $showAll && !$singleYearView ? 'Jahresstände' : 'Tageswerte' ?></summary>
+            <div class="gas-storage-table" tabindex="0" role="region" aria-label="<?= $showPrice ? 'EU-LNG-Preise in €/MWh' : ($showGeneration ? 'Stromerzeugung in GWh pro Tag' : ($showFlow ? 'Tagesänderungen in Prozentpunkten' : ($showAll ? 'Letzter gemeldeter Füllstand je Jahr' : 'Tageswerte im Jahresvergleich'))) ?>">
                 <table>
                     <thead>
                         <tr>
-                            <th scope="col"><?= $showGeneration ? 'Kalendertag' : 'Gastag' ?></th>
+                            <th scope="col"><?= $showPrice ? 'Veröffentlichungsdatum' : ($showGeneration ? 'Kalendertag' : 'Gastag') ?></th>
                             <?php foreach ($series as $year => $_line): ?>
-                                <th scope="col"><?= $showGeneration ? $generationLabels[$year] : ($showFlow ? 'Tagesänderung' : ($showAll ? 'Füllstand' : $year)) ?></th>
+                                <th scope="col"><?= $showPrice ? 'EU-LNG-Preis' : ($showGeneration ? $generationLabels[$year] : ($showFlow ? 'Tagesänderung' : ($showAll ? 'Füllstand' : $year))) ?></th>
                             <?php endforeach; ?>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php $tableDates = $showAll && !$showBars ? array_values($yearEndDates) : array_keys($tableRows); ?>
+                        <?php $tableDates = $showAll && !$singleYearView ? array_values($yearEndDates) : array_keys($tableRows); ?>
                         <?php foreach (array_reverse($tableDates) as $dayKey): ?>
                             <tr>
                                 <th scope="row"><?= $calendar[$dayKey]['label'] ?></th>
@@ -396,4 +429,13 @@ $seriesTones = $showGeneration
     <?php endif; ?>
 </section>
 
-<footer class="source">Datenquelle <?php if ($showGeneration): ?><a href="https://www.energy-charts.info/">Energy-Charts.info (Fraunhofer ISE)</a><?php else: ?><a href="https://agsi.gie.eu/">GIE AGSI+ (Gas Infrastructure Europe)</a><?php endif; ?></footer>
+<footer class="source">
+    Datenquelle
+    <?php if ($showPrice): ?>
+        <a href="https://aegis.acer.europa.eu/terminal/price_assessments">ACER · LNG Price Assessment</a>
+    <?php elseif ($showGeneration): ?>
+        <a href="https://www.energy-charts.info/">Energy-Charts.info (Fraunhofer ISE)</a>
+    <?php else: ?>
+        <a href="https://agsi.gie.eu/">GIE AGSI+ (Gas Infrastructure Europe)</a>
+    <?php endif; ?>
+</footer>
